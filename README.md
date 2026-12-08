@@ -75,3 +75,15 @@ git push -u origin feature/r2-r4-r8
 ```
 
 Abra um pull request e execute a validação descrita em `docs/validacao.md`. Não foram efetuados commits ou uploads diretamente no vosso GitHub.
+
+## Revisão de usabilidade e desempenho
+
+Para bases já preparadas, **não volte a executar `npm run setup:data`**. A revisão não altera o esquema nem exige novas dependências. Execute `npm run dev` ou, para uma avaliação mais representativa do desempenho, `npm run build` seguido de `npm start`.
+
+- Navegação lateral, seleção persistente do cenário, pesquisa e paginação no servidor (25 aulas), estados de carregamento e botões protegidos contra duplo clique.
+- O painel usa contagens; a auditoria global é calculada apenas em Regras e memorizada em memória para até seis combinações de versão/política. A consulta de uma aula avalia apenas os vizinhos temporais do dia.
+- Gerar horário: escolha a versão, a data (dados históricos de 2022/2023) e 1, 5 ou 7 dias. Pode manter as horas ou procurar novas horas e salas. O algoritmo tenta primeiro a hora original, depois intervalos de 30 minutos entre 08:00 e 22:00, sem mudar o dia nem a duração. A versão original fica intacta. As aulas sem solução permanecem na alternativa, sinalizadas no relatório de impacto. Não há garantia de ótimo global.
+- `node --experimental-strip-types scripts/benchmark-generation.mjs 2022-10-03 5` reproduz o teste do algoritmo com os CSV normalizados. O tempo apresentado é apenas o processamento em memória.
+- A gravação de uma versão ainda copia as aulas do horário e realiza auditorias antes/depois; pode demorar. A aplicação apresenta estado de processamento, mas não possui um trabalhador assíncrono separado. Não foi possível validar o build integral nesta sessão por falta das dependências npm.
+
+Consulte `docs/revisao-ux.md` para detalhes, limitações e plano de aceitação.

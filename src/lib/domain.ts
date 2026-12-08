@@ -34,3 +34,26 @@ export function planSplit(lessons:LessonData[],shiftId:string,first:number,offse
   const offset=offsetDays*86400000;
   return target.map(l=>({lessonId:l.id,first,second:enrolled(l)-first,secondStart:new Date(+l.startTime+offset),secondEnd:new Date(+l.endTime+offset)}));
 }
+
+/** Deterministic bounded planning; preserve all occurrences, including unresolved ones. */
+export function generatePlan(lessons:LessonData[],rooms:RoomData[],policy:Policy[],day:string,days:number,move:boolean){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isInteger(days)||days<1||days>7)throw Error('Intervalo inválido (1 a 7 dias)');
+ const start=+new Date(day+'T00:00:00Z');if(!Number.isFinite(start)||new Date(start).toISOString().slice(0,10)!==day)throw Error('Data inválida');
+ const end=start+days*86400000;const target=lessons.filter(l=>+l.startTime>=start&&+l.startTime<end);if(!target.length)throw Error('Não existem aulas neste intervalo');
+ const bucket=new Map<string,LessonData[]>();for(const l of lessons){const d=l.startTime.toISOString().slice(0,10);if(!bucket.has(d))bucket.set(d,[]);bucket.get(d)!.push(l);}
+ const eligible=new Map(target.map(l=>[l.id,rooms.filter(r=>r.capacity>=enrolled(l)&&compatible(l,r)).sort((a,b)=>a.capacity-b.capacity||a.name.localeCompare(b.name))]));
+ const sorted=[...target].sort((a,b)=>(eligible.get(a.id)!.length-eligible.get(b.id)!.length)||enrolled(b)-enrolled(a)||+a.startTime-+b.startTime||a.id.localeCompare(b.id));
+ const checks=policy.filter(p=>['MAX_3H_CONSECUTIVAS','GROUP_OVERLAP','SHIFT_OVERLAP','PROFESSOR_OVERLAP'].includes(p.code));const durationPolicy=checks.filter(p=>p.code==='MAX_3H_CONSECUTIVAS');
+ const changes=new Map<string,LessonData>();const unresolved:string[]=[];
+ for(const l of sorted){const d=l.startTime.toISOString().slice(0,10);const daily=bucket.get(d)!;const others=daily.filter(x=>x.id!==l.id);const duration=+l.endTime-+l.startTime;const midnight=+new Date(d+'T00:00:00Z');let chosen:LessonData|undefined;
+ const times=[+l.startTime];if(move&&duration>0)for(let t=midnight+8*3600000;t+duration<=midnight+22*3600000;t+=30*60000)if(t!==+l.startTime)times.push(t);
+ const relevant=others.filter(x=>x.shiftId===l.shiftId||groups(x).some(g=>groups(l).includes(g))||(!!l.professorId&&x.professorId===l.professorId));
+ if(duration>0&&(!noRoom(l)?eligible.get(l.id)!.length>0:true))for(const t of times){if(t+duration>midnight+86400000)continue;const candidate={...l,startTime:new Date(t),endTime:new Date(t+duration)};
+ if(move&&relevant.some(x=>overlap(candidate,x)))continue;
+ if(move&&durationPolicy.some(p=>p.isActive)&&evaluate([...relevant.filter(x=>x.shift.courseId===l.shift.courseId),candidate],durationPolicy).findings.some(f=>f.lessonId===l.id))continue;
+ const busy=new Set(others.filter(x=>overlap(candidate,x)).map(x=>x.roomId));const room=noRoom(l)?null:eligible.get(l.id)!.find(r=>!busy.has(r.id));if(!noRoom(l)&&!room)continue;
+ chosen={...candidate,room:room??null,roomId:room?.id??null,sourceRoom:null};break;}
+ if(chosen){changes.set(l.id,chosen);daily[daily.findIndex(x=>x.id===l.id)]=chosen;}else unresolved.push(l.id);
+ }
+ return {changes,unresolved,total:target.length};
+}

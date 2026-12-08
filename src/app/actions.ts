@@ -24,3 +24,9 @@ export async function professorAction(f:FormData){
   if(await prisma.professor.findUnique({where:{email}}))redirect('/mudancas?error='+encodeURIComponent('Este email já está registado'));
   await prisma.professor.create({data:{name,email}});revalidatePath('/mudancas');
 }
+export async function generateAction(f:FormData){
+ const schedule=String(f.get('schedule')??'');let id:string;
+ try{id=await change(schedule,'','Geração',String(f.get('day')??''),String(f.get('days'))+':'+String(f.get('mode')));}
+ catch(e){console.error(e);redirect('/gerar?'+new URLSearchParams({schedule,error:e instanceof Error&&e.message.length<180?e.message:'Não foi possível gerar a proposta. Consulte o terminal.'}));}
+ revalidatePath('/','layout');redirect('/mudancas?schedule='+id);
+}

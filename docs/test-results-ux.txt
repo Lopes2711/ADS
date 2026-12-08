@@ -1,0 +1,115 @@
+
+> ads@0.1.0 test
+> node --experimental-strip-types --test tests/*.test.mjs
+
+TAP version 13
+# (node:2478) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:2478) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///tmp/adsux/ADS-main/src/lib/domain.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to /tmp/adsux/ADS-main/package.json.
+# Subtest: duração consecutiva 210 minutos e configuração 240
+ok 1 - duração consecutiva 210 minutos e configuração 240
+  ---
+  duration_ms: 2.632889
+  type: 'test'
+  ...
+# Subtest: intervalos adjacentes não colidem
+ok 2 - intervalos adjacentes não colidem
+  ---
+  duration_ms: 0.511018
+  type: 'test'
+  ...
+# Subtest: conflitos de professor e turno
+ok 3 - conflitos de professor e turno
+  ---
+  duration_ms: 0.631159
+  type: 'test'
+  ...
+# Subtest: docentes desconhecidos não são conformidade
+ok 4 - docentes desconhecidos não são conformidade
+  ---
+  duration_ms: 0.306531
+  type: 'test'
+  ...
+# Subtest: salas elegíveis por capacidade, tipo, ocupação
+ok 5 - salas elegíveis por capacidade, tipo, ocupação
+  ---
+  duration_ms: 0.924921
+  type: 'test'
+  ...
+# Subtest: aula sem necessidade de sala
+ok 6 - aula sem necessidade de sala
+  ---
+  duration_ms: 0.415455
+  type: 'test'
+  ...
+# Subtest: regra desligada e gravidade configurável
+ok 7 - regra desligada e gravidade configurável
+  ---
+  duration_ms: 0.338619
+  type: 'test'
+  ...
+# Subtest: turmas em conflito em turnos diferentes
+ok 8 - turmas em conflito em turnos diferentes
+  ---
+  duration_ms: 2.643485
+  type: 'test'
+  ...
+# Subtest: não inventar equivalência do Lab ISTA
+ok 9 - não inventar equivalência do Lab ISTA
+  ---
+  duration_ms: 0.441444
+  type: 'test'
+  ...
+# Subtest: sala de origem não identificada não é ausência confirmada
+ok 10 - sala de origem não identificada não é ausência confirmada
+  ---
+  duration_ms: 0.468003
+  type: 'test'
+  ...
+# Subtest: cenários analisados isoladamente e ausência de mutação de entrada
+ok 11 - cenários analisados isoladamente e ausência de mutação de entrada
+  ---
+  duration_ms: 0.255043
+  type: 'test'
+  ...
+# Subtest: desdobramento de todas as ocorrências preserva inscritos e duração
+ok 12 - desdobramento de todas as ocorrências preserva inscritos e duração
+  ---
+  duration_ms: 0.22587
+  type: 'test'
+  ...
+# Subtest: desdobramento inválido não é aceite
+ok 13 - desdobramento inválido não é aceite
+  ---
+  duration_ms: 0.222564
+  type: 'test'
+  ...
+# Subtest: geração preserva ocorrências e evita ocupação simultânea
+ok 14 - geração preserva ocorrências e evita ocupação simultânea
+  ---
+  duration_ms: 7.278164
+  type: 'test'
+  ...
+# Subtest: geração mantém aulas impossíveis e não altera outros dias
+ok 15 - geração mantém aulas impossíveis e não altera outros dias
+  ---
+  duration_ms: 0.208253
+  type: 'test'
+  ...
+# Subtest: geração apenas salas preserva horas
+ok 16 - geração apenas salas preserva horas
+  ---
+  duration_ms: 0.278699
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 167.834396
