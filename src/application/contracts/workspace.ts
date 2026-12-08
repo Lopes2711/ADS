@@ -1,6 +1,6 @@
 import type { AcademicCalendar, EvaluationResult, LessonData, RoomData } from '@/domain/scheduling';
 
-export const PAGE_SIZE = 12;
+export const PAGE_SIZE = 10;
 
 export type Query = {
   schedule?: string;
