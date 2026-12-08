@@ -48,6 +48,9 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
     return base + '?' + params.toString();
   };
 
+  const findingPages = Math.ceil((evaluation?.findings.length ?? 0) / PAGE_SIZE) || 1;
+  const findingPage = Math.max(1, Math.min(findingPages, Math.floor(Number(query.findingPage) || 1)));
+  const visibleFindings = evaluation?.findings.slice((findingPage - 1) * PAGE_SIZE, findingPage * PAGE_SIZE) ?? [];
   const eligible = mode === 'alocacao' && selected ? suggestions(selected, rooms, neighbors, calendar) : [];
   const roomPages = Math.ceil(eligible.length / PAGE_SIZE) || 1;
   const roomPage = Math.max(1, Math.min(roomPages, Math.floor(Number(query.roomPage) || 1)));
@@ -178,11 +181,15 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
               {evaluation.findings.length === 0
                 ? <p className="good">Não foram encontradas violações nas regras avaliadas.</p>
                 : <div className="finding-list">
-                    {evaluation.findings.slice(0, 12).map((finding, index) => <div className="finding" key={finding.code + finding.lessonId + (finding.relatedLessonId ?? '') + index}>
+                    {visibleFindings.map((finding, index) => <div className="finding" key={finding.code + finding.lessonId + (finding.relatedLessonId ?? '') + index}>
                       <div><strong>{labels[finding.code] ?? finding.code}</strong><span>{finding.description}</span></div>
                       <Link href={'/horarios?schedule=' + sid + '&lesson=' + finding.lessonId}>Ver aula</Link>
                     </div>)}
-                    {evaluation.findings.length > 12 && <p className="muted">A mostrar as primeiras 12 incidências. Os indicadores acima incluem a avaliação completa.</p>}
+                    {findingPages > 1 && <div className="pagination">
+                      {findingPage > 1 && <Link href={href({ audit: '1', findingPage: String(findingPage - 1), lesson: '' })}>← Anterior</Link>}
+                      <span>Página {findingPage} de {findingPages}</span>
+                      {findingPage < findingPages && <Link href={href({ audit: '1', findingPage: String(findingPage + 1), lesson: '' })}>Seguinte →</Link>}
+                    </div>}
                   </div>}
               <Link href={"/comparar?left=" + sid} className="text-link">Comparar esta versão com outra →</Link>
             </>}
