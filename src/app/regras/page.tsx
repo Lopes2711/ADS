@@ -1,14 +1,10 @@
-import { Workspace } from '@/features/workspace/Workspace';
-export const dynamic = 'force-dynamic';
+import { redirect } from 'next/navigation';
+
 export default async function Page({ searchParams }: {
-    searchParams: Promise<{
-        schedule?: string;
-        q?: string;
-        day?: string;
-        page?: string;
-        lesson?: string;
-        error?: string;
-    }>;
+  searchParams: Promise<{ schedule?: string }>;
 }) {
-    return <Workspace mode="regras" query={await searchParams} />;
+  const { schedule } = await searchParams;
+  const params = new URLSearchParams({ audit: '1' });
+  if (schedule) params.set('schedule', schedule);
+  redirect('/horarios?' + params.toString());
 }
