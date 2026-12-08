@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { prisma } from './client';
 import { change, snapshot } from './schedule-commands';
-import { view } from './workspace-query';
+import { compareSchedules as compare, view } from './workspace-query';
 import { searchCalendarTargets } from './calendar-targets';
 import {
   validateBreakTargets,
@@ -11,12 +11,16 @@ import {
   type AcademicCalendar
 } from '@/domain/scheduling';
 import type { AdsRepository, ChangeScheduleCommand, UpdateRuleCommand } from '@/application/ports/ads-repository';
-import type { Mode, Query, WorkspaceView } from '@/application/contracts/workspace';
+import type { Mode, Query, ScheduleComparisonView, WorkspaceView } from '@/application/contracts/workspace';
 import { importPrepared } from './import-prepared.mjs';
 
 export class PrismaAdsRepository implements AdsRepository {
   getWorkspace(mode: Mode, query: Query): Promise<WorkspaceView> {
     return view(mode, query) as Promise<WorkspaceView>;
+  }
+
+  compareSchedules(leftId?: string, rightId?: string): Promise<ScheduleComparisonView> {
+    return compare(leftId, rightId);
   }
 
   changeSchedule(command: ChangeScheduleCommand): Promise<string> {
