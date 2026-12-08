@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 const p=new PrismaClient();
 const d=JSON.parse(readFileSync(new URL('../data/prepared.json',import.meta.url),'utf8'));
-const rules=[['MAX_3H_CONSECUTIVAS','Duração consecutiva da UC','ERRO'],['PROFESSOR_OVERLAP','Conflito de docentes','ERRO'],['SHIFT_OVERLAP','Conflito de turnos','ERRO'],['GROUP_OVERLAP','Conflito de turmas','ERRO'],['ROOM_OVERLAP','Conflito de salas','ERRO'],['ROOM_CAPACITY','Capacidade','ERRO'],['ROOM_TYPE','Características da sala','ERRO'],['MISSING_ROOM','Sala não atribuída','AVISO'],['INVALID_INTERVAL','Intervalo inválido','ERRO']];
+const rules=[['MAX_3H_CONSECUTIVAS','Duração consecutiva da UC','ERRO'],['SHIFT_OVERLAP','Conflito de turnos','ERRO'],['GROUP_OVERLAP','Conflito de turmas','ERRO'],['ROOM_OVERLAP','Conflito de salas','ERRO'],['ROOM_CAPACITY','Capacidade','ERRO'],['ROOM_TYPE','Características da sala','ERRO'],['MISSING_ROOM','Sala não atribuída','AVISO'],['INVALID_INTERVAL','Intervalo inválido','ERRO']];
 try {
  if(await p.schedule.count()) throw Error('A base já contém horários. Use uma base nova ou faça cópia antes de limpar.');
  await p.$transaction(async t=>{

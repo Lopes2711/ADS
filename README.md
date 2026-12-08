@@ -4,7 +4,7 @@ Projeto de Arquitetura e Desenho de Software. Desenvolvimento dos requisitos **R
 
 ## Instalação e execução
 
-Requisitos: Node.js 22.16 ou superior, npm, Git. Python 3 é necessário apenas para regenerar os dados e executar a verificação independente SQLite. Execute no diretório que contém `package.json`:
+Requisitos: Node.js 22.16 ou superior, npm, Git. Python 3 é necessário para atualizar bases existentes, regenerar dados e executar a verificação independente SQLite. Execute no diretório que contém `package.json`:
 
 ```bash
 npm ci
@@ -27,10 +27,10 @@ O script de preparação lê CSV com separador `;` e BOM UTF-8. O resultado norm
 
 ## Como demonstrar as funcionalidades
 
-1. **R2** – Abra Horários; pesquise por UC, turno, turma, sala ou data. Selecione uma aula e visualize as violações. Na página Regras altere o limite de 180 para 240 minutos e volte a consultar os indicadores. As regras podem ser ativadas/desativadas e ter gravidade configurada. O cálculo é feito sobre os dados persistidos e a política ativa.
-2. **R4** – Abra Salas, pesquise e selecione uma aula que necessite de sala. O sistema apresenta alternativas com capacidade, características e disponibilidade compatíveis. Selecione Simular atribuição; a aplicação guarda uma nova versão e apresenta o impacto.
-3. **R8** – Abra Simulações, selecione uma aula e altere os inscritos, o horário, o docente ou desdobre o turno. O desdobramento produz dois turnos e copia todas as ocorrências do turno original; o grupo B é deslocado pelo número de dias escolhido e fica sem sala para posterior atribuição. O impacto apresenta incidências novas/resolvidas e métricas antes/depois. É possível selecionar o cenário criado e continuar as alterações ou voltar à versão anterior. O original nunca é alterado por estas operações.
-4. **Docentes** – Os dois CSV entregues não identificam docentes. Registe manualmente docentes confirmados ou nomes fictícios claramente destinados a teste. Atribua um docente a duas aulas sobrepostas numa versão de teste para demonstrar a deteção de conflitos. Não confunda dados fictícios com dados históricos reais.
+1. **R2** – Abra Horários; pesquise por UC, turno, turma, sala ou data. A listagem apresenta 10 aulas por página. Em Regras e violações, selecione Avaliar horário para consultar as violações; altere o limite de 180 para 240 minutos e volte a avaliar.
+2. **R4** – Abra Alocação de salas, selecione uma aula e confirme uma sala elegível. A operação guarda uma versão e apresenta o impacto.
+3. **Geração** – Em Horários, selecione a referência e Novo horário. Indique nome, ano letivo de início (igual ou diferente) e modo. Gerar e guardar cria uma versão para todas as ocorrências da referência, sem limite semanal. As datas são deslocadas por semanas inteiras, preservando o dia da semana. O sistema tenta propor horas e salas, conserva durações e mantém as aulas sem solução identificadas no impacto.
+4. **R8** – Abra Alterações ou selecione uma aula em Horários e escolha Alterar aula. Mova uma ocorrência para qualquer data (sábado incluído) e hora numa grelha de 30 minutos, preservando a duração; altere inscritos ou desdobre apenas essa ocorrência em dois grupos. O grupo B pode manter o bloco original ou escolher outro. O sistema tenta sugerir uma sala distinta e guarda uma versão independente. É possível selecioná-la posteriormente e continuar as alterações.
 
 ## Estrutura
 
@@ -61,7 +61,7 @@ tests/                   Testes unitários Node.js
 
 ## Estado da validação
 
-Foram executados os testes unitários, a auditoria dos 26 003 registos normalizados e a verificação independente das quatro migrações e das chaves estrangeiras em SQLite. A instalação npm não pôde ser concluída no ambiente de desenvolvimento desta entrega, por falha DNS de acesso ao registry.npmjs.org. Por isso, o build Next.js, a geração do cliente Prisma, a importação através do Prisma e os fluxos completos no browser **ainda têm de ser validados** na máquina do grupo. Os testes unitários não equivalem a testes da integração web/Prisma. O código e os dados foram preparados para essa execução; as versões de dependências foram mantidas a partir do ZIP original.
+Foram executados os testes unitários, a auditoria dos 26 003 registos normalizados e a verificação independente das cinco migrações e das chaves estrangeiras em SQLite. A instalação npm não pôde ser concluída no ambiente de desenvolvimento desta entrega, por falha DNS de acesso ao registry.npmjs.org. Por isso, o build Next.js, a geração do cliente Prisma, a importação através do Prisma e os fluxos completos no browser **ainda têm de ser validados** na máquina do grupo. Os testes unitários não equivalem a testes da integração web/Prisma. O código e os dados foram preparados para essa execução; as versões de dependências foram mantidas a partir do ZIP original.
 
 ## GitHub
 
@@ -78,12 +78,15 @@ Abra um pull request e execute a validação descrita em `docs/validacao.md`. N�
 
 ## Revisão de usabilidade e desempenho
 
-Para bases já preparadas, **não volte a executar `npm run setup:data`**. A revisão não altera o esquema nem exige novas dependências. Execute `npm run dev` ou, para uma avaliação mais representativa do desempenho, `npm run build` seguido de `npm start`.
+Esta versão mantém a exclusão de professores. A página Alterações utiliza a rota `/simulacoes`; `/mudancas` redireciona para a mesma página. O antigo `/gerar` redireciona para Novo horário em Horários. Não existe separador de geração autónomo.
 
-- Navegação lateral, seleção persistente do cenário, pesquisa e paginação no servidor (25 aulas), estados de carregamento e botões protegidos contra duplo clique.
-- O painel usa contagens; a auditoria global é calculada apenas em Regras e memorizada em memória para até seis combinações de versão/política. A consulta de uma aula avalia apenas os vizinhos temporais do dia.
-- Gerar horário: escolha a versão, a data (dados históricos de 2022/2023) e 1, 5 ou 7 dias. Pode manter as horas ou procurar novas horas e salas. O algoritmo tenta primeiro a hora original, depois intervalos de 30 minutos entre 08:00 e 22:00, sem mudar o dia nem a duração. A versão original fica intacta. As aulas sem solução permanecem na alternativa, sinalizadas no relatório de impacto. Não há garantia de ótimo global.
-- `node --experimental-strip-types scripts/benchmark-generation.mjs 2022-10-03 5` reproduz o teste do algoritmo com os CSV normalizados. O tempo apresentado é apenas o processamento em memória.
-- A gravação de uma versão ainda copia as aulas do horário e realiza auditorias antes/depois; pode demorar. A aplicação apresenta estado de processamento, mas não possui um trabalhador assíncrono separado. Não foi possível validar o build integral nesta sessão por falta das dependências npm.
+Se já utiliza a versão sem professores, não altere nem volte a importar a base de dados: o modelo Prisma é o mesmo. Pare o servidor, aplique o patch e reinicie. Para a instalação inicial use `npm ci` e `npm run setup:data`. Se ainda utiliza a versão anterior com professores, migre primeiro para a versão sem professores com `npm run upgrade:db`.
 
-Consulte `docs/revisao-ux.md` para detalhes, limitações e plano de aceitação.
+- Consultas paginadas com 10 resultados; apenas os metadados dos horários são lidos para o seletor. As sugestões de salas consultam as ocupações relevantes do dia. A auditoria integral exige ação explícita e usa cache por versão e política; o relatório de impacto só é lido quando solicitado ou após uma gravação.
+- Na alteração ad hoc, as linhas inalteradas são copiadas diretamente em SQLite por `INSERT ... SELECT`. São persistidas as métricas antes/depois e as incidências introduzidas/resolvidas, em vez de duplicar todas as incidências antigas. O horário original continua imutável.
+- A geração integral adapta as datas por semanas inteiras e procura horas/salas na referência. Não cria currículo novo nem ajusta feriados, períodos letivos oficiais ou disponibilidade desconhecida; os dados reais não cobrem necessariamente todo um calendário académico. As propostas sem solução permanecem no horário para revisão. Não garante solução global ótima.
+- Para reproduzir a geração de um ano completo: `node --experimental-strip-types scripts/benchmark-full.mjs 2026`. O relatório `docs/generation-full-benchmark.json` contém o teste isolado com 26 003 aulas. O tempo não inclui persistência nem navegador.
+- A geração e avaliação de uma versão inteira continuam a ser operações demoradas explícitas, com estado pendente no botão; a navegação não as executa. Não existe trabalhador em segundo plano.
+- Execute `npm test`, `npm run test:sqlite` e `npm run build`. A instalação completa das dependências e o build integrado continuam por validar; a verificação de domínio e SQLite foi executada.
+
+Consulte `docs/revisao-ux.md` para detalhes e critérios de aceitação.

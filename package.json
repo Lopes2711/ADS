@@ -9,6 +9,7 @@
     "lint": "eslint",
     "setup:data": "prisma generate && prisma db push && node scripts/import-data.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "upgrade:db": "python3 scripts/upgrade-db.py && prisma generate",
     "prepare:data": "python3 scripts/prepare-data.py",
     "audit": "node --experimental-strip-types scripts/audit-data.mjs",
     "test:sqlite": "python3 scripts/check-sqlite.py"

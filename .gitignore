@@ -54,3 +54,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+
+# Local SQLite backups
+prisma/dev.db.backup-*

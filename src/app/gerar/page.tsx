@@ -1,3 +1,2 @@
-import {Workspace} from '@/components/Workspace';
-export const dynamic='force-dynamic';
-export default async function Page({searchParams}:{searchParams:Promise<{schedule?:string;q?:string;day?:string;page?:string;lesson?:string;error?:string}>}){return <Workspace mode="gerar" query={await searchParams}/>;}
+import {redirect} from 'next/navigation';
+export default async function Page({searchParams}:{searchParams:Promise<{schedule?:string}>}){const {schedule}=await searchParams;redirect('/horarios?new=1'+(schedule?'&schedule='+encodeURIComponent(schedule):''));}

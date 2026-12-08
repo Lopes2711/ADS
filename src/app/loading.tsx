@@ -1,1 +1,1 @@
-export default function Loading(){return <section className="panel loading" role="status"><span className="spinner"/> A carregar a informação…</section>}
+export default function Loading(){return <div className="panel loading" role="status" aria-live="polite"><span className="spinner" aria-hidden="true"/> A carregar…</div>}

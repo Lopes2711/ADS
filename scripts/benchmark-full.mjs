@@ -1,0 +1,8 @@
+import {readFileSync} from 'node:fs';
+import {evaluate,generateFullSchedule} from '../src/lib/domain.ts';
+const d=JSON.parse(readFileSync(new URL('../data/prepared.json',import.meta.url),'utf8'));
+const courses=new Map(d.courses.map(c=>[c.id,c]));const shifts=new Map(d.shifts.map(s=>[s.id,{...s,roomTypeReq:null,course:courses.get(s.courseId)}]));const rooms=d.rooms.map(r=>({...r,features:r.featureNames.map(name=>({name}))}));const roomMap=new Map(rooms.map(r=>[r.id,r]));const lessons=d.lessons.map(l=>({...l,startTime:new Date(l.startTime),endTime:new Date(l.endTime),shift:shifts.get(l.shiftId),room:roomMap.get(l.roomId)??null}));
+const codes=['MAX_3H_CONSECUTIVAS','SHIFT_OVERLAP','GROUP_OVERLAP','ROOM_OVERLAP','ROOM_CAPACITY','ROOM_TYPE','MISSING_ROOM','INVALID_INTERVAL'];const policy=codes.map(code=>({code,isActive:true,severity:'ERRO',parameters:code==='MAX_3H_CONSECUTIVAS'?' {"maxDurationMinutes":180}':null}));
+const t=performance.now();const p=generateFullSchedule(lessons,rooms,policy,Number(process.argv[2]??2026),true,2022);const elapsed=performance.now()-t;
+if(p.lessons.length!==lessons.length||p.lessons.some((l,i)=>l.startTime.getUTCDay()!==lessons[i].startTime.getUTCDay()||+l.endTime-+l.startTime!==+lessons[i].endTime-+lessons[i].startTime))throw Error('Ocorrência perdida ou duração/dia alterados');
+console.log(JSON.stringify({sourceYear:p.sourceYear,targetYear:p.targetYear,total:p.total,withProposal:p.changes.size,unresolved:p.unresolved.length,elapsedMs:Math.round(elapsed),firstDate:new Date(Math.min(...p.lessons.map(l=>+l.startTime))).toISOString(),lastDate:new Date(Math.max(...p.lessons.map(l=>+l.startTime))).toISOString(),before:evaluate(lessons,policy).metrics,after:evaluate(p.lessons,policy).metrics},null,2));

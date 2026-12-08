@@ -1,57 +1,41 @@
-# Revisão de UX, desempenho e geração de horários
+# Revisão de UX, desempenho e geração integral
 
-## Decisões de desenho
+## Interface
 
-Menu lateral com sete destinos, fundo neutro, texto de 16 px, botões com altura mínima de 44 px, foco visível, contraste de estados, layout responsivo e indicação de carregamento. A interface tem desenho próprio e mantém Next.js/Prisma/SQLite. A separação da consulta e do processamento demorado foi inspirada na arquitetura documentada pelo grupo LEI-122703, não na reprodução da sua interface.
+Seis destinos no menu: Visão geral, Horários, Alocação de salas, Regras e violações, Alterações e Dados. A geração faz parte de Horários, com o botão Novo horário. A rota anterior `/gerar` redireciona; Alterações usa `/simulacoes`. Texto reduzido a rótulos, valores, mensagens de erro e estados relevantes. Pesquisa, violações e salas elegíveis apresentam 10 resultados por página.
 
-## Arquitetura e fluxo
+## Arquitetura
 
 ```mermaid
 flowchart TD
-  U[Utilizador] --> UI[Next.js: menu e formulários]
-  UI --> V[Serviço de consulta paginada]
-  V --> DB[(SQLite / Prisma)]
-  UI --> A[Auditoria explícita]
-  A --> C[Cache por versão e política]
-  C --> DB
-  UI --> G[Gerar proposta / simular alteração]
-  G --> P[Planeamento e avaliação em memória]
-  P --> T[Transação: nova versão e impacto]
-  T --> DB
-  T --> I[Relatório antes/depois]
+ U[Utilizador] --> H[Horários]
+ H --> G[Novo horário: referência, nome, ano e modo]
+ H --> L[Consulta paginada]
+ U --> A[Alterações: selecionar ocorrência]
+ U --> R[Regras: avaliação explícita]
+ L --> DB[(SQLite / Prisma)]
+ G --> P[Planeamento integral]
+ A --> P2[Mover, desdobrar, alterar sala ou inscritos]
+ R --> C[Cache por versão e política]
+ C --> DB
+ P --> T[Transação: nova versão e impacto]
+ P2 --> T
+ T --> DB
 ```
 
-```mermaid
-sequenceDiagram
-  actor U as Utilizador
-  participant UI as Interface
-  participant S as Serviço de geração
-  participant D as SQLite
-  U->>UI: Seleciona intervalo e modo
-  UI->>S: Solicita proposta
-  S->>D: Lê versão, salas e regras
-  S->>S: Ordena aulas por escassez de salas
-  S->>S: Procura horas e salas elegíveis
-  S->>S: Avalia antes e depois
-  S->>D: Grava versão e impacto em transação
-  S-->>UI: Identificador da versão
-  UI-->>U: Resultados e aulas sem solução
-```
+A geração usa todas as ocorrências da referência, com deslocamento por semanas inteiras, preservando dia da semana e duração. O ano pode ser igual ou diferente. As aulas sem solução são conservadas na nova versão, sinalizadas no impacto. A abordagem heurística não cria aulas ausentes do conjunto de dados, não conhece feriados oficiais e não garante o ótimo global.
 
-## Verificação
+As alterações ad hoc afetam a ocorrência selecionada. O desdobramento admite o mesmo bloco ou outro dia e hora. A grelha de 30 minutos entre 08:00 e 22:30 é uma decisão baseada nos horários observados, não uma regra institucional confirmada. Sábados e outros dias são aceites. A identificação de subgrupos permite horários simultâneos para irmãos e conserva conflitos com a turma original. Não existem listas individuais de alunos para confirmar repartições reais.
 
-- 16 testes unitários, incluindo geração com conflito, preservação da origem e modo apenas salas.
-- Teste de geração: 03–07/10/2022, 1 801 aulas, 1 734 com proposta e 67 sem solução; as restantes aulas do horário são preservadas. O relatório JSON contém as métricas de todo o horário antes e depois, não apenas da semana. O tempo é medido em memória, não representa latência da aplicação.
-- O teste usa docentes desconhecidos porque os CSV não contêm docentes. O algoritmo não garante disponibilidade docente completa; não consulta bloqueios de indisponibilidade, nem planeia recorrências em conjunto, e não muda o dia das aulas. A geração é heurística limitada a 7 dias e preserva as ocorrências sem solução. Não equivale a construir um horário curricular de raiz.
-- A cache assume versões imutáveis e alterações de regras via aplicação. Alterações externas diretamente no SQLite podem exigir reiniciar o servidor. A gravação das simulações continua síncrona.
+## Desempenho
 
-## Aceitação no navegador (a executar)
+A navegação normal não hidrata o horário completo: consulta apenas a página pedida, a contagem necessária e metadados do seletor. As ocupações de salas são consultadas somente ao selecionar uma aula na página de alocação, filtradas pelo bloco temporal. A auditoria global é iniciada por ação explícita e reutilizada por versão/política. Os dados de impacto são lidos sob pedido e guardados após alterações como métricas e diferenças. A transação ad hoc copia as aulas inalteradas por uma única instrução SQL e escreve as aulas alteradas. Não há migração adicional do esquema.
 
-1. Abrir Visão geral e navegar entre todas as páginas, medir latências no separador Network em modo de produção.
-2. Abrir Simulações sem seleção, pesquisar uma UC e selecionar uma aula. Confirmar que os controlos aparecem e que a lista está paginada.
-3. Gerar proposta para 03/10/2022, cinco dias, confirmar o resumo e a versão original intacta. Consultar a proposta em Horários.
-4. Confirmar a avaliação de regras, modificar o limite de duração e repetir a auditoria.
-5. Testar os dois modos de geração, a ausência de solução e o intervalo sem aulas. Confirmar que as operações falhadas não criam versões parciais.
-6. Testar a navegação por teclado, dispositivos móveis, mensagens de erro, botões pendentes e persistência da base de dados.
+## Validação
 
-O build e a aceitação no navegador não foram executados nesta sessão; o ambiente não possui a instalação completa do npm.
+- 20 testes unitários aprovados; ver `test-results.txt`.
+- A geração integral para 2026/2027 a partir de 2022/2023 abrangeu 26 003 aulas; 24 872 com proposta, 1 131 sem solução nova. O tempo de cerca de 10 s corresponde apenas ao algoritmo em memória.
+- Teste de SQLite, sintaxe TypeScript/TSX e tipos do motor puro executados.
+- O build Next.js e o teste integrado no navegador permanecem pendentes: as dependências npm não estão disponíveis integralmente no ambiente. Não se pode afirmar uma latência real de navegação sem esse teste.
+
+Ver plano de aceitação em `validacao.md`.

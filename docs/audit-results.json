@@ -10,13 +10,6 @@
       "rate": 7.187632196285044
     },
     {
-      "code": "PROFESSOR_OVERLAP",
-      "evaluated": 0,
-      "violations": 0,
-      "unknownOrNotApplicable": 26003,
-      "rate": null
-    },
-    {
       "code": "SHIFT_OVERLAP",
       "evaluated": 26003,
       "violations": 0,

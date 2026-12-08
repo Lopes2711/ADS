@@ -1,0 +1,126 @@
+{
+  "sourceYear": 2022,
+  "targetYear": 2026,
+  "total": 26003,
+  "withProposal": 24872,
+  "unresolved": 1131,
+  "elapsedMs": 9974,
+  "firstDate": "2026-09-04T19:30:00.000Z",
+  "lastDate": "2027-06-09T17:00:00.000Z",
+  "before": [
+    {
+      "code": "MAX_3H_CONSECUTIVAS",
+      "evaluated": 26003,
+      "violations": 1869,
+      "unknownOrNotApplicable": 0,
+      "rate": 7.187632196285044
+    },
+    {
+      "code": "SHIFT_OVERLAP",
+      "evaluated": 26003,
+      "violations": 0,
+      "unknownOrNotApplicable": 0,
+      "rate": 0
+    },
+    {
+      "code": "GROUP_OVERLAP",
+      "evaluated": 25957,
+      "violations": 1152,
+      "unknownOrNotApplicable": 46,
+      "rate": 4.438109180567862
+    },
+    {
+      "code": "ROOM_OVERLAP",
+      "evaluated": 23710,
+      "violations": 0,
+      "unknownOrNotApplicable": 2293,
+      "rate": 0
+    },
+    {
+      "code": "ROOM_CAPACITY",
+      "evaluated": 23680,
+      "violations": 3328,
+      "unknownOrNotApplicable": 2323,
+      "rate": 14.054054054054054
+    },
+    {
+      "code": "ROOM_TYPE",
+      "evaluated": 23418,
+      "violations": 650,
+      "unknownOrNotApplicable": 2585,
+      "rate": 2.7756426680331368
+    },
+    {
+      "code": "MISSING_ROOM",
+      "evaluated": 24693,
+      "violations": 1013,
+      "unknownOrNotApplicable": 1310,
+      "rate": 4.102377191916737
+    },
+    {
+      "code": "INVALID_INTERVAL",
+      "evaluated": 26003,
+      "violations": 0,
+      "unknownOrNotApplicable": 0,
+      "rate": 0
+    }
+  ],
+  "after": [
+    {
+      "code": "MAX_3H_CONSECUTIVAS",
+      "evaluated": 26003,
+      "violations": 197,
+      "unknownOrNotApplicable": 0,
+      "rate": 0.7576048917432604
+    },
+    {
+      "code": "SHIFT_OVERLAP",
+      "evaluated": 26003,
+      "violations": 0,
+      "unknownOrNotApplicable": 0,
+      "rate": 0
+    },
+    {
+      "code": "GROUP_OVERLAP",
+      "evaluated": 25957,
+      "violations": 126,
+      "unknownOrNotApplicable": 46,
+      "rate": 0.4854181916246099
+    },
+    {
+      "code": "ROOM_OVERLAP",
+      "evaluated": 24695,
+      "violations": 0,
+      "unknownOrNotApplicable": 1308,
+      "rate": 0
+    },
+    {
+      "code": "ROOM_CAPACITY",
+      "evaluated": 24695,
+      "violations": 698,
+      "unknownOrNotApplicable": 1308,
+      "rate": 2.826483093743673
+    },
+    {
+      "code": "ROOM_TYPE",
+      "evaluated": 24433,
+      "violations": 83,
+      "unknownOrNotApplicable": 1570,
+      "rate": 0.33970449801497976
+    },
+    {
+      "code": "MISSING_ROOM",
+      "evaluated": 24748,
+      "violations": 53,
+      "unknownOrNotApplicable": 1255,
+      "rate": 0.2141587198965573
+    },
+    {
+      "code": "INVALID_INTERVAL",
+      "evaluated": 26003,
+      "violations": 0,
+      "unknownOrNotApplicable": 0,
+      "rate": 0
+    }
+  ]
+}

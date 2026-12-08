@@ -38,7 +38,6 @@ A arquitetura de origem utilizava Tailwind; nesta entrega a interface utiliza CS
 | Inscritos no turno | Lesson.enrolled; Shift.enrolledStudents como valor de referência |
 | Características da sala pedida para a aula | Lesson.requirement |
 | Sala da aula | Lesson.roomId, se nome igual ao catálogo; Lesson.sourceRoom conserva o nome da origem |
-| Docente | Não fornecido: professorId nulo até identificação manual |
 
 O catálogo é a referência de capacidade e características; a lotação reportada e as características reais do horário permanecem no CSV original e não substituem o catálogo. A capacidade de exame e o dia da semana não são necessários para os requisitos selecionados; permanecem nas fontes. A hora civil do horário é guardada como representação UTC sem conversão de fuso, para evitar alterações dos valores originais. A aplicação atual não trata aulas que atravessem a meia-noite.
 
@@ -46,7 +45,7 @@ Resultado reproduzível da preparação: 26 019 linhas, 3 duplicados exatos elim
 
 ### Modelo relacional
 
-Mantêm-se Schedule, Course, Shift, Room, RoomFeature, Professor, Lesson, Rule e as restantes entidades originais. Acrescentam-se atributos por ocorrência (inscritos, requisito, grupos, identificação de origem e curso de origem), índice por versão/data, referência da versão anterior e ScheduleChange para guardar cada alteração, a política e os resultados antes/depois. O modelo Violation original é preservado para compatibilidade, mas a interface calcula as violações em tempo de consulta para evitar resultados desatualizados. Os snapshots de impacto são persistidos.
+Mantêm-se Schedule, Course, Shift, Room, RoomFeature, Lesson, Rule e as restantes entidades originais. Acrescentam-se atributos por ocorrência (inscritos, requisito, grupos, identificação de origem e curso de origem), índice por versão/data, referência da versão anterior e ScheduleChange para guardar cada alteração, a política e os resultados antes/depois. O modelo Violation original é preservado para compatibilidade, mas a interface calcula as violações em tempo de consulta para evitar resultados desatualizados. Os snapshots de impacto são persistidos.
 
 A identidade de uma aula é separada da sua representação através de `sourceKey`. Uma cópia conserva a chave da ocorrência original; uma nova ocorrência criada pelo desdobramento recebe nova chave. As associações aos turnos originais são preservadas pela relação pai/filho. Os objetos de referência não são modificados pelas simulações.
 
@@ -55,7 +54,6 @@ A identidade de uma aula é separada da sua representação através de `sourceK
 | Código | Lógica |
 |---|---|
 | MAX_3H_CONSECUTIVAS | Bloco de aulas da mesma UC e turma na mesma data; união de intervalos contíguos/sobrepostos; violação se duração superior ao limite, por defeito 180 min. Quando não há turma, usa-se o turno como aproximação. |
-| PROFESSOR_OVERLAP | Mesmo professor identificado em duas aulas temporalmente sobrepostas |
 | SHIFT_OVERLAP | Mesmo turno em aulas sobrepostas |
 | GROUP_OVERLAP | Pelo menos um identificador de turma comum em aulas sobrepostas |
 | ROOM_OVERLAP | Mesma sala identificada em aulas sobrepostas |
@@ -64,7 +62,7 @@ A identidade de uma aula é separada da sua representação através de `sourceK
 | MISSING_ROOM | Aula que requer sala mas sem atribuição registada e sem nome de origem pendente de identificação |
 | INVALID_INTERVAL | Fim igual ou anterior ao início |
 
-Dois intervalos [início,fim) sobrepõem-se quando início A < fim B e início B < fim A. Aulas que terminam exatamente quando outra começa não têm conflito de ocupação. A sequência de duração é agrupada por UC/turma/data e considera adjacência temporal exata; a regra pode ser parametrizada de 1 a 1440 minutos. A sobreposição de turmas é uma sinalização a verificar, dado que não se dispõe de inscrições individuais nem das relações entre opções alternativas. A comparação de professores só abrange docentes identificados, não representa uma auditoria completa da disponibilidade de todos os professores.
+Dois intervalos [início,fim) sobrepõem-se quando início A < fim B e início B < fim A. Aulas que terminam exatamente quando outra começa não têm conflito de ocupação. A sequência de duração é agrupada por UC/turma/data e considera adjacência temporal exata; a regra pode ser parametrizada de 1 a 1440 minutos. A sobreposição de turmas é uma sinalização a verificar, dado que não se dispõe de inscrições individuais nem das relações entre opções alternativas.
 
 O resultado apresenta ocorrências afetadas únicas por regra, incidências (uma regra pode afetar duas aulas), número avaliável e número não avaliado/não aplicável. A falta de evidência não é automaticamente conformidade. Regras novas podem ser acrescentadas ao catálogo e ao motor; parâmetros de regras existentes podem ser alterados pela interface. Os resultados históricos de cada simulação guardam a política usada na altura.
 
@@ -78,24 +76,34 @@ Ao confirmar uma sugestão, o backend verifica novamente a elegibilidade e cria 
 
 ## 5. R8 – Alterações e impacto
 
-As operações disponíveis são a alteração do número de inscritos de uma ocorrência, alteração de data/hora, atribuição de sala, substituição de docente numa aula, turno, UC ou nas aulas de um docente identificado nessa UC, e desdobramento do turno.
+As operações disponíveis são a alteração do número de inscritos de uma ocorrência, alteração de data/hora, atribuição de sala, e desdobramento do turno.
 
 O utilizador escolhe a versão de origem e uma aula. O serviço lê e avalia a versão base, valida os parâmetros, cria a nova versão, copia as aulas, aplica a operação, reavalia todas as regras e regista os resultados numa única transação. Se uma etapa falhar, a transação não deve publicar alterações parciais. O horário original não muda. A cópia integral de cada versão é uma decisão simples e robusta para o volume histórico, embora utilize mais espaço que uma representação por diferenças.
 
-No desdobramento, o grupo A recebe n inscritos e o grupo B recebe N−n em cada ocorrência. Valida-se que ambos são positivos e que a conservação de inscritos é respeitada. Todas as aulas do turno são processadas. O utilizador indica o deslocamento de 1 a 7 dias para o grupo B; não se presume que o novo intervalo seja automaticamente viável. O docente é inicialmente conservado e a sala do B é libertada, para posterior sugestão; podem surgir conflitos e falta de sala. Como os CSV não contêm estudantes individuais, o sistema conserva os identificadores das turmas de origem nos dois turnos; conflitos entre subgrupos são candidatos a validação humana. Não há atribuição automática de estudantes nem garantia de que os turnos desdobrados correspondam a grupos disjuntos reais.
+No desdobramento de uma aula selecionada, o grupo A recebe n inscritos e o B recebe N−n. Ambos são positivos, conservando a inscrição total. A aula original é substituída, na nova versão, por duas ocorrências associadas a turnos filhos. O grupo B pode manter o mesmo bloco ou ser deslocado para outra data/hora, incluindo sábado. A duração é preservada; a grelha usa 30 minutos e o intervalo 08:00–22:30 observado nos CSV. É procurada uma sala elegível para B, mantendo a sala de A; se não existir, B fica sem sala. Os identificadores de subgrupos distinguem irmãos na deteção de conflitos, conservando a relação com as turmas originais. A ausência de estudantes individuais impede comprovar a repartição real dos alunos, pelo que as relações entre desdobramentos independentes são tratadas conservadoramente.
 
 Para cada regra i, o indicador de afetação é V_i = 100 × aulas afetadas / aulas avaliáveis. Sem aulas avaliáveis, o resultado é indeterminado. O impacto Δ_i = V_i(depois) − V_i(antes) é expresso em pontos percentuais; valores negativos indicam menor afetação. São também apresentados valores absolutos, denominadores e novas/resolvidas incidências por identidade da ocorrência. Uma alteração que cria conflitos não é considerada validada apenas por reduzir outro indicador. Não se agrega a qualidade numa pontuação única, porque não foram fornecidos pesos nem uma política formal de compensação entre critérios. Uma comparação por critério é mais transparente e satisfaz o R8.
 
 ## 6. Validação e resultados
 
-A auditoria executada sobre os dados preparados encontra 7 791 incidências na configuração inicial. Ver `audit-results.json` para os denominadores e taxas. Entre os resultados: 1 869 aulas afetadas pela regra de duração, 3 328 por capacidade insuficiente, 650 por requisitos de sala não satisfeitos, 1 013 sem sala atribuída confirmada e 1 152 afetadas por sobreposições de turma. As incidências não correspondem à soma de aulas afetadas, pois pares podem originar uma incidência com duas aulas e uma aula pode violar várias regras. A regra de docentes tem cobertura zero nos dados históricos. Os resultados dependem dos mapeamentos e pressupostos acima e não constituem validação institucional dos horários do ISCTE.
+A auditoria executada sobre os dados preparados encontra 7 791 incidências na configuração inicial. Ver `audit-results.json` para os denominadores e taxas. Entre os resultados: 1 869 aulas afetadas pela regra de duração, 3 328 por capacidade insuficiente, 650 por requisitos de sala não satisfeitos, 1 013 sem sala atribuída confirmada e 1 152 afetadas por sobreposições de turma. As incidências não correspondem à soma de aulas afetadas, pois pares podem originar uma incidência com duas aulas e uma aula pode violar várias regras. Os resultados dependem dos mapeamentos e pressupostos acima e não constituem validação institucional dos horários do ISCTE.
 
 Foram executados testes unitários das regras, sugestões, alterações puras e casos sem informação, a auditoria real e um teste independente de migrações e integridade referencial SQLite. A validação integral com Next.js/Prisma fica pendente de acesso ao npm; não foi possível confirmar o build ou os fluxos web neste ambiente. Consultar `validacao.md`.
 
 ## 7. Limitações e evolução
 
-Protótipo local sem controlo efetivo de acessos. O modelo User original permanece, mas não existe autenticação implementada nesta entrega. Não deve ser exposto numa rede pública. Regras de indisponibilidade docente, mancha horária institucional e outras políticas exigem documentação oficial e dados adicionais. Não se introduzem regras institucionais não constantes do enunciado ou dos dados. O sistema não resolve automaticamente toda a calendarização, não aprova/publica versões e não implementa TOPSIS nem um otimizador global. Não existe importação arbitrária pela interface; a importação dos dois CSV é reproduzível por CLI. A disponibilidade não é garantida fora dos dados fornecidos. A comparação não é causal quando se compara um conjunto de versões em vez de uma alteração individual; a aplicação guarda precisamente um snapshot por operação para mitigar essa limitação.
+Protótipo local sem controlo efetivo de acessos. O modelo User original permanece, mas não existe autenticação implementada nesta entrega. Não deve ser exposto numa rede pública. Mancha horária institucional e outras políticas exigem documentação oficial e dados adicionais. Não se introduzem regras institucionais não constantes do enunciado ou dos dados. A geração integral cobre todas as ocorrências da referência, mas não garante viabilidade global nem cria um currículo de raiz, não aprova/publica versões e não implementa TOPSIS nem um otimizador global. Não existe importação arbitrária pela interface; a importação dos dois CSV é reproduzível por CLI. A disponibilidade não é garantida fora dos dados fornecidos. A comparação não é causal quando se compara um conjunto de versões em vez de uma alteração individual; a aplicação guarda precisamente um snapshot por operação para mitigar essa limitação.
 
 ## 8. Conclusão
 
 A entrega desenvolve o modelo relacional existente e três módulos complementares: gestão e validação de dados, sugestão de salas e avaliação de alterações ad hoc. As opções de desenho privilegiam rastreabilidade, extensibilidade, explicabilidade dos indicadores e conservação da versão original. A confirmação final de funcionamento exige a validação integrada documentada no plano de testes.
+
+## Revisão de âmbito
+
+A gestão de professores foi removida a pedido do grupo, incluindo entidades, regras e operações. O R8 permanece implementado para desdobramento, alteração de inscritos, horários e salas, com avaliação do impacto. A deteção de conflitos entre professores deixa de estar abrangida; caso o docente da disciplina a considere obrigatória, será necessário rever este âmbito. A geração de horários completos para o mesmo ou outro ano letivo encontra-se descrita em `revisao-ux.md`.
+
+## Revisão final – geração e desempenho
+
+A geração é iniciada no separador Horários e grava uma nova versão nomeada para o ano letivo solicitado. O calendário é transposto por semanas inteiras a partir da semana de 1 de setembro, preservando o dia da semana e a duração. São avaliadas todas as ocorrências do horário de origem; as que não têm nova solução mantêm os valores anteriores na data transposta e permanecem disponíveis para alterações posteriores. A geração não supõe feriados ou aulas adicionais nem garante um ótimo global.
+
+A navegação foi reduzida a 10 aulas por página, com consultas específicas e auditoria sob pedido. A avaliação integral e a persistência são operações explícitas. A duplicação das linhas inalteradas em alterações ad hoc é executada por SQL em SQLite; os resultados de impacto guardam métricas e diferenças, em vez de repetir todas as incidências de ambas as versões. O modelo Prisma não sofreu novas alterações.

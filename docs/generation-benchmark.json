@@ -4,7 +4,7 @@
   "total": 1801,
   "withProposal": 1734,
   "unresolved": 67,
-  "elapsedMs": 851,
+  "elapsedMs": 796,
   "before": [
     {
       "code": "MAX_3H_CONSECUTIVAS",
@@ -12,13 +12,6 @@
       "violations": 1869,
       "unknownOrNotApplicable": 0,
       "rate": 7.187632196285044
-    },
-    {
-      "code": "PROFESSOR_OVERLAP",
-      "evaluated": 0,
-      "violations": 0,
-      "unknownOrNotApplicable": 26003,
-      "rate": null
     },
     {
       "code": "SHIFT_OVERLAP",
@@ -77,13 +70,6 @@
       "violations": 1735,
       "unknownOrNotApplicable": 0,
       "rate": 6.672307041495212
-    },
-    {
-      "code": "PROFESSOR_OVERLAP",
-      "evaluated": 0,
-      "violations": 0,
-      "unknownOrNotApplicable": 26003,
-      "rate": null
     },
     {
       "code": "SHIFT_OVERLAP",

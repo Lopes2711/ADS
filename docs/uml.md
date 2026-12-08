@@ -58,11 +58,6 @@ classDiagram
  class RoomFeature {
   +String name
  }
- class Professor {
-  +String id
-  +String name
-  +String email
- }
  class Rule {
   +String code
   +Boolean isActive
@@ -83,12 +78,11 @@ classDiagram
  Shift "0..1" -- "0..*" Shift : parentShift
  Room "0..1" -- "0..*" Lesson
  Room "0..*" -- "0..*" RoomFeature
- Professor "0..1" -- "0..*" Lesson
  Schedule ..> Schedule : parentId
  ScheduleChange ..> Rule : snapshot policy
 ```
 
-`Schedule.parentId` é uma referência lógica nesta versão, não uma chave estrangeira. As cardinalidades de sala/docente opcionais permitem dados desconhecidos e simulação. O modelo original inclui ainda User, ProfessorUnavailability e Violation; não estão representados neste diagrama simplificado porque não são utilizados diretamente nos novos serviços.
+`Schedule.parentId` é uma referência lógica nesta versão, não uma chave estrangeira. As cardinalidades de sala opcionais permitem dados desconhecidos e simulação. O modelo original inclui ainda User e Violation; não estão representados neste diagrama simplificado porque não são utilizados diretamente nos novos serviços.
 
 ## Casos de utilização (representação simplificada)
 
@@ -103,9 +97,8 @@ flowchart LR
   r8a([Simular alteração])
   r8b([Comparar impacto])
   r8c([Consultar versões])
-  p([Registar docente])
  end
- actor --- r2a & r2b & r2c & r4 & r8a & r8b & r8c & p
+ actor --- r2a & r2b & r2c & r4 & r8a & r8b & r8c
  r4 -.->|consulta| r2a
  r8a -.->|inclui| r8b
 ```
@@ -116,11 +109,11 @@ flowchart LR
 sequenceDiagram
  actor U as Utilizador
  participant W as Página de regras
- participant S as Serviço load
+ participant S as Serviço view
  participant P as Prisma / SQLite
  participant E as Motor de regras
  U->>W: Seleciona versão
- W->>S: load(scheduleId)
+ W->>S: view(scheduleId)
  S->>P: Consulta aulas, salas e regras
  P-->>S: Dados persistidos
  S->>E: evaluate(aulas, política)
@@ -185,16 +178,29 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
- A([Selecionar turno]) --> B[Indicar tamanho do grupo A e deslocamento do grupo B]
- B --> C{Ambos os grupos têm inscritos positivos em todas as aulas?}
+ A([Selecionar aula]) --> B[Indicar inscritos A e bloco de B]
+ B --> C{Ambos os grupos têm inscritos positivos?}
  C -->|Não| X[Rejeitar parâmetros]
  C -->|Sim| D[Copiar versão original]
  D --> E[Criar turnos filhos A e B]
- E --> F[Repartir inscritos por ocorrência]
- F --> G[Deslocar aulas B e remover atribuição de sala B]
+ E --> F[Repartir inscritos da ocorrência selecionada]
+ F --> G[Manter ou mover B e procurar sala elegível]
  G --> H[Reavaliar regras]
  H --> I[Guardar versão e impacto]
  I --> J([Consultar novas e resolvidas violações])
 ```
 
 O ficheiro `simulacao.bpmn` descreve o processo de negócio de forma independente da arquitetura de software, usando BPMN 2.0 com representação gráfica.
+
+## Atividades – Geração integral
+
+```mermaid
+flowchart TD
+ A([Horários]) --> B[Novo horário]
+ B --> C[Selecionar referência, nome, ano e modo]
+ C --> D[Transpor datas por semanas inteiras]
+ D --> E[Planear todas as ocorrências]
+ E --> F[Avaliar regras e identificar aulas sem solução]
+ F --> G[Guardar nova versão e impacto]
+ G --> H([Consultar ou alterar horário guardado])
+```

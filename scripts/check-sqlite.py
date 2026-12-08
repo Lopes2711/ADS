@@ -12,4 +12,15 @@ for r in d['rooms']:
 put('Course',d['courses'],['id','name','acronym']);put('Shift',d['shifts'],['id','name','courseId','enrolledStudents']);db.execute('INSERT INTO "Schedule" ("id","name","isMain","updatedAt") VALUES (?,?,?,CURRENT_TIMESTAMP)',('base','Histórico',1));
 put('Lesson',[dict(l,scheduleId='base') for l in d['lessons']],['id','sourceKey','date','startTime','endTime','shiftId','roomId','sourceRoom','enrolled','requirement','groups','degreeSource','scheduleId']);
 assert db.execute('SELECT COUNT(*) FROM Lesson').fetchone()[0]==len(d['lessons']);assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
-print('SQLite: 4 migrações aplicadas; 26 003 aulas e 131 salas carregadas; integridade referencial OK.')
+print('SQLite: 5 migrações aplicadas; 26 003 aulas e 131 salas carregadas; integridade referencial OK.')
+# Verify the new bulk copy used by ad-hoc versioning, without touching the source.
+source_id=db.execute('SELECT id FROM Lesson WHERE scheduleId=? LIMIT 1',('base',)).fetchone()[0]
+db.execute('INSERT INTO Schedule (id,name,isMain,parentId,updatedAt) VALUES (?,?,?,?,CURRENT_TIMESTAMP)',('variant','Alteração',0,'base'))
+query=(root/'src/lib/project.ts').read_text().split('await t.$executeRaw`',1)[1].split('`',1)[0].replace('${scenario.id}','?').replace('${base.id}','?').replace('${chosen.id}','?')
+db.execute(query,('variant','base',source_id))
+assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=?',('variant',)).fetchone()[0]==len(d['lessons'])-1
+assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=?',('base',)).fetchone()[0]==len(d['lessons'])
+assert db.execute('SELECT COUNT(*) FROM Lesson a JOIN Lesson b ON a.id=b.id WHERE a.scheduleId=? AND b.scheduleId=?',('base','variant')).fetchone()[0]==0
+assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=? AND sourceKey IS NULL',('variant',)).fetchone()[0]==0
+assert not db.execute('PRAGMA foreign_key_check').fetchall()
+print('Cópia SQL: 26 002 aulas inalteradas, original intacto, chaves válidas.')
