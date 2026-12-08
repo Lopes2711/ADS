@@ -64,7 +64,7 @@ export async function Workspace({ mode, query }: {
         {query.error && <p className="notice bad" role="alert">
             {query.error}
         </p>}
-        {!schedule ? <p className="notice">Sem horários. Importe os dados.</p> : <Form action={base} prefetch={false} className="schedulebar">
+        {!schedule ? <p className="notice">Defina o calendário de origem e importe os dados para começar.</p> : <Form action={base} prefetch={false} className="schedulebar">
             {query.new === '1' && <input type="hidden" name="new" value="1" />}
             <label>{query.new === '1' ? 'Horário de referência' : 'Horário'} <select name="schedule" defaultValue={sid}>
                 {schedules.map(s => <option key={s.id} value={s.id}>
@@ -103,7 +103,7 @@ export async function Workspace({ mode, query }: {
         </>}
         {mode === 'importar' && <>
             {!schedule ? <section className="panel">
-                <h2>Importar dados</h2>
+                <h2>Primeiro horário</h2>
                 <p>Datas do CSV: {catalog.firstDate} a {catalog.lastDate}</p>
                 <ImportCalendarForm />
             </section> : null}

@@ -15,13 +15,20 @@ export async function importPrepared(p, data, rawCalendar) {
     validateBreakTargets(calendar, lessons);
     const rows = lessons.map(({ shift, room, ...l }) => ({ ...l, date: new Date(l.date), searchText: lessonSearchText({ ...l, shift, room }) }));
     return p.$transaction(async (t) => {
-        if (await t.schedule.count())
-            throw Error('A base já contém horários. Use a página Dados para definir o calendário existente.');
-        await t.roomFeature.createMany({ data: data.features });
-        for (const { featureNames, ...r } of data.rooms)
-            await t.room.create({ data: { ...r, features: { connect: featureNames.map(name => ({ name })) } } });
-        await t.course.createMany({ data: data.courses });
-        await t.shift.createMany({ data: data.shifts });
+        if (await t.lesson.count())
+            throw Error('A base já contém horários com aulas. Use a página Dados para definir o calendário existente.');
+        // An installation may already contain the catalogue but no schedules.
+        // Reuse deterministic IDs without replacing existing catalogue records.
+        for (const feature of data.features)
+            await t.roomFeature.upsert({ where: { id: feature.id }, update: {}, create: feature });
+        for (const { featureNames, ...r } of data.rooms) {
+            const features = { connect: featureNames.map(name => ({ name })) };
+            await t.room.upsert({ where: { id: r.id }, update: { features }, create: { ...r, features } });
+        }
+        for (const course of data.courses)
+            await t.course.upsert({ where: { id: course.id }, update: {}, create: course });
+        for (const shift of data.shifts)
+            await t.shift.upsert({ where: { id: shift.id }, update: {}, create: shift });
         const year = Number(calendar.start1.slice(0, 4));
         const schedule = await t.schedule.create({ data: { name: `Horário histórico ${year}/${year + 1}`, isMain: true, calendarJson: JSON.stringify(calendar) } });
         for (let i = 0; i < rows.length; i += 100)

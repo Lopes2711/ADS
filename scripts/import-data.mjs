@@ -6,8 +6,8 @@ import { importPrepared } from './import-prepared.mjs';
 const p = new PrismaClient();
 const data = JSON.parse(readFileSync(new URL('../data/prepared.json', import.meta.url), 'utf8'));
 try {
-    if (await p.schedule.count())
-        throw Error('A base já contém horários. Configure o calendário em Dados; não reimporte.');
+    if (await p.lesson.count())
+        throw Error('A base já contém horários com aulas. Configure o calendário em Dados; não reimporte.');
     const arg = process.argv.indexOf('--calendar');
     let calendar;
     if (arg >= 0) {

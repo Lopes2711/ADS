@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { prisma } from './prisma';
 import { include, snapshot } from './project';
 import { evaluate, parseAcademicCalendar, searchFold, type LessonData } from './domain';
@@ -32,7 +33,14 @@ export async function audit(id: string, rules: Awaited<ReturnType<typeof prisma.
     return result;
 }
 export async function view(mode: Mode, query: Query) {
-    const schedules = await prisma.schedule.findMany({ select: { id: true, name: true, isMain: true, parentId: true }, orderBy: { createdAt: 'asc' } });
+    const schedules = await prisma.schedule.findMany({
+        where: { lessons: { some: {} } },
+        select: { id: true, name: true, isMain: true, parentId: true },
+        orderBy: { createdAt: 'asc' }
+    });
+    // A fresh installation starts with the import form, not a fictional schedule.
+    if (schedules.length === 0 && mode !== 'importar')
+        redirect('/importar');
     const current = schedules.find(s => s.id === query.schedule) ?? schedules[0];
     const sid = current?.id ?? '';
     const calendarRecord = current ? await prisma.schedule.findUnique({ where: { id: sid }, select: { calendarJson: true } }) : null;

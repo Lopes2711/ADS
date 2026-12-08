@@ -25,9 +25,9 @@ test('importação: Dia igual ao limite vale 1; Dia posterior vale 0 e a UC mant
             persistedCalendar = JSON.parse(data.calendarJson);
             return { id: 'source' };
         } },
-        roomFeature: { createMany: noop }, room: { create: noop },
-        course: { createMany: noop }, shift: { createMany: noop },
-        lesson: { createMany: async ({ data }) => saved.push(...data) },
+        roomFeature: { upsert: noop }, room: { upsert: noop },
+        course: { upsert: noop }, shift: { upsert: noop },
+        lesson: { count: async () => saved.length, createMany: async ({ data }) => saved.push(...data) },
         rule: { upsert: noop, deleteMany: noop }, violation: { deleteMany: noop }
     };
     const result = await importPrepared({ $transaction: fn => fn(tx) }, prepared, calendar);

@@ -82,7 +82,7 @@ def upgrade(db):
 
 def main():
     if not DATABASE.exists():
-        raise SystemExit("Base inexistente: use npm run setup:data.")
+        raise SystemExit("Base inexistente: use npm run setup:db.")
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     backup = DATABASE.with_name(f"dev.db.backup-{stamp}")
