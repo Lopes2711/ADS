@@ -9,6 +9,8 @@ export interface EvaluationResult {
   totalViolations: number;
   errorsCount: number;
   warningsCount: number;
+  hardPenalty: number;
+  softPenalty: number;
   penalty: number;
   byRule: Record<string, { count: number; penalty: number }>;
   violations: {
@@ -23,24 +25,30 @@ export interface EvaluationResult {
 
 /**
  * Garante que todas as regras registadas em `timetable/rules.ts` existem na BD.
- * Não sobrescreve regras já existentes (parâmetros/pesos editados pelo utilizador).
+ * Atualiza os pesos guardados para os valores fixos definidos no catálogo.
+ * A ativação, severidade e parâmetros existentes são preservados.
  */
 export async function ensureDefaultRules(): Promise<void> {
   const existing = await prisma.rule.findMany({ select: { code: true } });
   const have = new Set(existing.map((r) => r.code));
   const missing = RULES.filter((r) => !have.has(r.code));
-  if (missing.length === 0) return;
-  await prisma.rule.createMany({
-    data: missing.map((r) => ({
-      code: r.code,
-      name: r.name,
-      description: r.description,
-      isActive: true,
-      severity: r.defaultSeverity,
-      weight: r.defaultWeight,
-      parameters: JSON.stringify(r.defaultParams),
-    })),
-  });
+  if (missing.length > 0) {
+    await prisma.rule.createMany({
+      data: missing.map((r) => ({
+        code: r.code,
+        name: r.name,
+        description: r.description,
+        isActive: true,
+        severity: r.defaultSeverity,
+        weight: r.defaultWeight,
+        parameters: JSON.stringify(r.defaultParams),
+      })),
+    });
+  }
+  await Promise.all(RULES.map((rule) => prisma.rule.updateMany({
+    where: { code: rule.code },
+    data: { weight: rule.defaultWeight },
+  })));
 }
 
 function parseParams(raw: string | null): Record<string, unknown> {
@@ -59,7 +67,7 @@ export async function loadRuleConfigs(): Promise<RuleConfig[]> {
     code: r.code,
     isActive: r.isActive,
     severity: r.severity === 'AVISO' ? 'AVISO' : 'ERRO',
-    weight: r.weight,
+    weight: RULES.find((definition) => definition.code === r.code)?.defaultWeight ?? r.weight,
     params: parseParams(r.parameters),
   }));
 }
@@ -118,7 +126,7 @@ export async function evaluateScheduleRules(scheduleId?: string): Promise<Evalua
     : ((await prisma.schedule.findFirst({ where: { isMain: true } })) ?? (await prisma.schedule.findFirst()));
 
   const empty: EvaluationResult = {
-    totalLessons: 0, totalViolations: 0, errorsCount: 0, warningsCount: 0, penalty: 0, byRule: {}, violations: [],
+    totalLessons: 0, totalViolations: 0, errorsCount: 0, warningsCount: 0, hardPenalty: 0, softPenalty: 0, penalty: 0, byRule: {}, violations: [],
   };
   if (!schedule) return empty;
 
@@ -151,6 +159,8 @@ export async function evaluateScheduleRules(scheduleId?: string): Promise<Evalua
     totalViolations: report.violations.length,
     errorsCount: report.errorsCount,
     warningsCount: report.warningsCount,
+    hardPenalty: report.hardPenalty,
+    softPenalty: report.softPenalty,
     penalty: report.penalty,
     byRule: report.byRule,
     violations: report.violations.map((v) => {

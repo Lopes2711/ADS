@@ -65,7 +65,11 @@ export interface EvaluationReport {
   violations: EvaluatedViolation[];
   errorsCount: number;
   warningsCount: number;
-  /** Penalização total = soma dos pesos das violações (menor = melhor qualidade). */
+  /** Penalização das restrições obrigatórias (ERRO), sem normalização. */
+  hardPenalty: number;
+  /** Penalização bruta das preferências (AVISO), antes da normalização. */
+  softPenalty: number;
+  /** Objetivo lexicográfico: qualquer unidade de penalização hard prevalece sobre todas as soft. */
   penalty: number;
   byRule: Record<string, { count: number; penalty: number }>;
 }

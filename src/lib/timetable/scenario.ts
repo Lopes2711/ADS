@@ -30,7 +30,7 @@ export interface ScenarioState {
   newShifts: ShiftSpec[];
 }
 
-export interface Totals { violations: number; errors: number; warnings: number; penalty: number }
+export interface Totals { violations: number; errors: number; warnings: number; hardPenalty: number; softPenalty: number; penalty: number }
 
 export interface ChangeImpact {
   change: Change;
@@ -44,7 +44,8 @@ export interface ChangeImpact {
 }
 
 const totals = (r: EvaluationReport): Totals => ({
-  violations: r.violations.length, errors: r.errorsCount, warnings: r.warningsCount, penalty: r.penalty,
+  violations: r.violations.length, errors: r.errorsCount, warnings: r.warningsCount,
+  hardPenalty: r.hardPenalty, softPenalty: r.softPenalty, penalty: r.penalty,
 });
 
 const keyOf = (v: EvaluatedViolation) => `${v.ruleCode}|${v.lessonId}|${v.relatedLessonId ?? ''}`;
@@ -105,8 +106,13 @@ export function applyChange(state: ScenarioState, change: Change, rooms: RoomRec
         ...l,
         id: i === 0 ? l.id : `${l.id}#${partLetter(i)}`, // a parte A mantém o id (comparação do impacto)
         shiftId: spec.id, shiftName: spec.name, enrolled: spec.enrolled, parentShiftId: change.shiftId,
-        roomId: i === 0 ? l.roomId : null, roomName: i === 0 ? l.roomName : null, roomCapacity: i === 0 ? l.roomCapacity : null,
-        roomType: i === 0 ? l.roomType : null, roomFeatures: i === 0 ? l.roomFeatures : [],
+        // Com alocação automática, libertamos também a sala da primeira parte.
+        // Caso contrário, a parte A poderia continuar numa sala demasiado pequena.
+        roomId: !change.autoRooms && i === 0 ? l.roomId : null,
+        roomName: !change.autoRooms && i === 0 ? l.roomName : null,
+        roomCapacity: !change.autoRooms && i === 0 ? l.roomCapacity : null,
+        roomType: !change.autoRooms && i === 0 ? l.roomType : null,
+        roomFeatures: !change.autoRooms && i === 0 ? l.roomFeatures : [],
         professorId: i === 0 || change.professorForNewParts === 'same' ? l.professorId : null,
         professorName: i === 0 || change.professorForNewParts === 'same' ? l.professorName : null,
       });

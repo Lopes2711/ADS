@@ -1,72 +1,98 @@
 'use client';
 
 import { useActionState, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { importCsvAction, importSampleDataAction } from '@/app/actions';
 import type { ImportSummary } from '@/lib/importer/persist';
 
-export function CsvImportForm() {
+export function CsvImportForm({ hasExistingData = false }: { hasExistingData?: boolean }) {
   const [uploaded, formAction, uploading] = useActionState(importCsvAction, null);
   const [sample, setSample] = useState<{ summary?: ImportSummary; error?: string } | null>(null);
   const [loadingSample, startSample] = useTransition();
   const pending = uploading || loadingSample;
   const state = sample ?? uploaded;
 
-  const importSample = () =>
+  const importSample = () => {
+    if (hasExistingData && !window.confirm('A importação de exemplo vai substituir o horário atual e eliminar as versões alternativas guardadas. Pretende continuar?')) return;
     startSample(async () => {
       setSample(await importSampleDataAction());
     });
+  };
 
   return (
-    <form action={formAction} className="space-y-3">
-      <div className="grid sm:grid-cols-2 gap-3 text-sm">
-        <label className="space-y-1 block">
-          <span className="font-medium text-slate-700">Horário (HorarioDeExemplo.csv)</span>
-          <input type="file" name="horario" accept=".csv" required className="block w-full text-xs" />
-        </label>
-        <label className="space-y-1 block">
-          <span className="font-medium text-slate-700">Catálogo de salas (ClassroomsCatalog.csv)</span>
-          <input type="file" name="salas" accept=".csv" required className="block w-full text-xs" />
-        </label>
-      </div>
-      <button
-        type="submit"
-        disabled={pending}
-        onClick={() => setSample(null)}
-        className="text-xs bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium px-3 py-1.5 rounded transition cursor-pointer"
+    <div className="space-y-4">
+      <form
+        action={formAction}
+        className="space-y-4"
+        onChange={() => setSample(null)}
+        onSubmit={(event) => {
+          if (hasExistingData && !window.confirm('A importação vai substituir os dados atuais e eliminar as versões alternativas guardadas. Pretende continuar?')) event.preventDefault();
+          else setSample(null);
+        }}
       >
-        {pending ? 'A importar… (pode demorar alguns segundos)' : '📥 Importar CSV (substitui os dados atuais)'}
-      </button>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block space-y-2">
+            <span className="text-sm font-medium text-slate-800">Ficheiro de horários</span>
+            <input type="file" name="horario" accept=".csv" required className="block w-full rounded-md border border-slate-200 bg-slate-50 p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700" />
+            <span className="text-xs text-slate-500">Formato CSV</span>
+          </label>
+          <label className="block space-y-2">
+            <span className="text-sm font-medium text-slate-800">Catálogo de salas</span>
+            <input type="file" name="salas" accept=".csv" required className="block w-full rounded-md border border-slate-200 bg-slate-50 p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700" />
+            <span className="text-xs text-slate-500">Formato CSV</span>
+          </label>
+        </div>
+        <button
+          type="submit"
+          disabled={pending}
+          onClick={() => setSample(null)}
+          className="rounded-md bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {uploading ? 'A importar ficheiros…' : 'Importar ficheiros selecionados'}
+        </button>
+      </form>
 
-      <div className="pt-2 border-t border-slate-100">
+      <div className="flex flex-col items-start gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-slate-800">Ainda não tem os ficheiros?</p>
+          <p className="text-xs text-slate-500">Pode experimentar com os dados de exemplo incluídos no projeto.</p>
+        </div>
         <button
           type="button"
           onClick={importSample}
           disabled={pending}
-          className="text-xs bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white font-medium px-3 py-1.5 rounded transition cursor-pointer"
+          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          📁 Importar os ficheiros de exemplo da pasta data/
+          {loadingSample ? 'A carregar dados…' : 'Usar dados de exemplo'}
         </button>
       </div>
 
-      {state?.error && <p className="text-sm text-rose-600">{state.error}</p>}
+      {state?.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{state.error}</p>}
       {state?.summary && (
-        <div className="text-xs bg-emerald-50 border border-emerald-200 rounded p-3 space-y-1">
-          <p className="font-medium text-emerald-800">Importação concluída.</p>
-          <p>
-            {state.summary.counts.lessons} aulas, {state.summary.counts.shifts} turnos, {state.summary.counts.courses} UCs,{' '}
-            {state.summary.counts.rooms} salas, {state.summary.counts.features} características.
+        <div role="status" aria-live="polite" className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+          <p className="font-semibold text-emerald-900">Importação concluída</p>
+          <p className="text-sm leading-6 text-emerald-900">
+            Foram carregadas {state.summary.counts.lessons.toLocaleString('pt-PT')} aulas, {state.summary.counts.shifts.toLocaleString('pt-PT')} turnos, {state.summary.counts.courses.toLocaleString('pt-PT')} unidades curriculares e {state.summary.counts.rooms.toLocaleString('pt-PT')} salas.
           </p>
-          <p>
-            Violações: {state.summary.violations} ({state.summary.errors} erros, {state.summary.warnings} avisos) · penalização{' '}
-            {state.summary.penalty}.
+          <p className="text-sm text-emerald-900">
+            Verificação concluída: {state.summary.errors.toLocaleString('pt-PT')} problemas a corrigir e {state.summary.warnings.toLocaleString('pt-PT')} pontos a rever.
           </p>
-          <p className="text-slate-500">
-            Linhas ignoradas: {state.summary.stats.skippedNoDate} sem data, {state.summary.stats.skippedDuplicates} duplicadas.
-            {state.summary.stats.roomsOnlyInSchedule.length > 0 &&
-              ` Salas fora do catálogo: ${state.summary.stats.roomsOnlyInSchedule.join(', ')}.`}
-          </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Link href="/horarios" className="text-sm font-semibold text-emerald-800 underline underline-offset-2">Consultar horários</Link>
+            <Link href="/regras" className="text-sm font-semibold text-emerald-800 underline underline-offset-2">Ver alertas</Link>
+          </div>
+          {(state.summary.stats.skippedNoDate > 0 || state.summary.stats.skippedDuplicates > 0 || state.summary.stats.roomsOnlyInSchedule.length > 0) && (
+            <details className="pt-1 text-sm text-emerald-900">
+              <summary className="cursor-pointer font-medium">Ver notas da importação</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
+                {state.summary.stats.skippedNoDate > 0 && <li>{state.summary.stats.skippedNoDate} linhas sem data não foram importadas.</li>}
+                {state.summary.stats.skippedDuplicates > 0 && <li>{state.summary.stats.skippedDuplicates} linhas duplicadas foram ignoradas.</li>}
+                {state.summary.stats.roomsOnlyInSchedule.length > 0 && <li>Salas que surgem no horário mas não no catálogo: {state.summary.stats.roomsOnlyInSchedule.join(', ')}.</li>}
+              </ul>
+            </details>
+          )}
         </div>
       )}
-    </form>
+    </div>
   );
 }

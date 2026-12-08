@@ -40,6 +40,7 @@ export function formatDuration(minutes: number): string {
 export function formatSlot(l: LessonRecord): string {
   const d = new Date(l.start);
   const e = new Date(l.end);
+  if (!Number.isFinite(d.getTime()) || !Number.isFinite(e.getTime())) return 'intervalo temporal inválido';
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}-${p(e.getHours())}:${p(e.getMinutes())}`;
 }

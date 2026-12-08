@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { getMainSchedule } from '@/lib/scheduleData';
 import { RoomSuggester } from '@/components/RoomSuggester';
+import { getRuleLabel } from '@/lib/timetable/uiLabels';
 
 // @next-codemod-ignore
 export const instant = false;
@@ -10,7 +11,17 @@ const ROOM_RULES = ['ROOM_CAPACITY', 'ROOM_TYPE', 'MISSING_ROOM', 'ROOM_OVERLAP'
 
 export default async function AlocacaoPage() {
   const schedule = await getMainSchedule();
-  const scheduleId = schedule?.id ?? '';
+  if (!schedule) {
+    return (
+      <section className="rounded-xl border border-blue-200 bg-blue-50 p-6">
+        <p className="text-sm font-medium text-blue-700">Organização das salas</p>
+        <h1 className="mt-1 text-xl font-bold text-slate-950">Importe um horário para começar</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Depois de carregar o horário e o catálogo, poderá analisar as salas e obter sugestões para cada aula.</p>
+        <Link href="/importar" className="mt-4 inline-flex rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Importar horário</Link>
+      </section>
+    );
+  }
+  const scheduleId = schedule.id;
 
   const [rooms, totalLessons, withoutRoom, byRule, problems] = await Promise.all([
     prisma.room.count(),
@@ -18,68 +29,94 @@ export default async function AlocacaoPage() {
     prisma.lesson.count({ where: { scheduleId, roomId: null, shift: { needsRoom: true } } }),
     prisma.violation.groupBy({ by: ['ruleCode'], where: { scheduleId, ruleCode: { in: ROOM_RULES } }, _count: true }),
     prisma.violation.findMany({
-      where: { scheduleId, ruleCode: { in: ['ROOM_CAPACITY', 'ROOM_TYPE', 'ROOM_OVERLAP'] } },
-      take: 100,
+      where: { scheduleId, ruleCode: { in: ROOM_RULES } },
+      take: 80,
       orderBy: { ruleCode: 'asc' },
       include: { lesson: { include: { shift: { include: { course: true } }, room: true } } },
     }),
   ]);
-  const count = (code: string) => byRule.find((r) => r.ruleCode === code)?._count ?? 0;
+  const count = (code: string) => byRule.find((item) => item.ruleCode === code)?._count ?? 0;
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Alocação de Salas</h1>
-          <p className="text-slate-500 text-sm mt-1">Requisito 4 — Sugestão de salas segundo inscritos, características pedidas e disponibilidade</p>
-        </div>
-        <Link href="/" className="text-sm text-blue-600 hover:underline">&larr; Voltar ao Início</Link>
-      </div>
+    <div className="space-y-7">
+      <header>
+        <p className="text-sm font-medium text-blue-700">Organização das salas</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Alocação de salas</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+          Consulte os problemas identificados e obtenha sugestões de salas adequadas à dimensão das turmas, às características necessárias e à disponibilidade.
+        </p>
+      </header>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
-        {[
-          ['Salas', rooms, ''],
-          ['Aulas', totalLessons, ''],
-          ['Sem sala', withoutRoom, 'text-amber-700'],
-          ['Sobrelotadas', count('ROOM_CAPACITY'), 'text-rose-600'],
-          ['Característica em falta', count('ROOM_TYPE'), 'text-amber-700'],
-        ].map(([label, value, tone]) => (
-          <div key={String(label)} className="p-3 bg-white rounded border border-slate-200">
-            <div className={`text-2xl font-bold text-slate-900 ${tone}`}>{value}</div>
-            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">{label}</div>
-          </div>
-        ))}
-      </div>
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label="Resumo das salas">
+        <SummaryCard label="Salas registadas" value={rooms} />
+        <SummaryCard label="Aulas no horário" value={totalLessons} />
+        <SummaryCard label="Aulas sem sala" value={withoutRoom} tone="text-amber-700" />
+        <SummaryCard label="Aulas com lugares insuficientes" value={count('ROOM_CAPACITY')} tone="text-rose-700" />
+        <SummaryCard label="Aulas com sala inadequada" value={count('ROOM_TYPE')} tone="text-amber-700" />
+        <SummaryCard label="Conflitos de sala" value={count('ROOM_OVERLAP')} tone="text-rose-700" />
+      </section>
 
       <RoomSuggester />
 
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">Problemas de sala detetados (primeiros {problems.length})</h2>
-        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
-              <tr>
-                <th className="px-4 py-3">Aula / Turno</th>
-                <th className="px-4 py-3">Inscritos</th>
-                <th className="px-4 py-3">Pedido</th>
-                <th className="px-4 py-3">Sala</th>
-                <th className="px-4 py-3">Problema</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {problems.map((v) => (
-                <tr key={v.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-medium text-slate-800">{v.lesson.shift.course.acronym} — {v.lesson.shift.name}</td>
-                  <td className="px-4 py-3">{v.lesson.shift.enrolledStudents}</td>
-                  <td className="px-4 py-3 text-slate-600">{v.lesson.shift.roomTypeReq ?? 'Qualquer'}</td>
-                  <td className="px-4 py-3">{v.lesson.room ? `${v.lesson.room.name} (${v.lesson.room.capacity} lugares)` : '—'}</td>
-                  <td className="px-4 py-3 text-xs text-slate-600">{v.description}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-950">Aulas que precisam de atenção</h2>
+          <p className="mt-1 text-sm text-slate-600">Situações relacionadas com a sala atualmente atribuída.</p>
         </div>
-      </div>
+        {problems.length === 0 ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-800">
+            Não foram encontrados problemas nas salas atribuídas.
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Unidade curricular / turno</th>
+                    <th className="px-4 py-3">Inscritos</th>
+                    <th className="px-4 py-3">Tipo de sala necessário</th>
+                    <th className="px-4 py-3">Sala atual</th>
+                    <th className="px-4 py-3">Situação</th>
+                    <th className="px-4 py-3">Próximo passo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {problems.map((violation) => (
+                    <tr key={violation.id} className="align-top hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-medium text-slate-800">{violation.lesson.shift.course.acronym} — {violation.lesson.shift.name}</td>
+                      <td className="px-4 py-3 tabular-nums">{violation.lesson.shift.enrolledStudents}</td>
+                      <td className="px-4 py-3 text-slate-600">{violation.lesson.shift.roomTypeReq ?? 'Sem preferência'}</td>
+                      <td className="px-4 py-3 text-slate-600">{violation.lesson.room ? `${violation.lesson.room.name} (${violation.lesson.room.capacity} lugares)` : 'Por atribuir'}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-slate-800">{getRuleLabel(violation.ruleCode)}</p>
+                        <p className="mt-1 text-xs leading-5 text-slate-500">{violation.description}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        {['ROOM_CAPACITY', 'ROOM_TYPE', 'MISSING_ROOM'].includes(violation.ruleCode ?? '') ? (
+                          <Link href={`/mudancas?turno=${encodeURIComponent(violation.lesson.shiftId)}`} className="whitespace-nowrap text-xs font-semibold text-blue-700 hover:underline">Ver opções para este turno →</Link>
+                        ) : <span className="text-xs text-slate-400">—</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {count('ROOM_CAPACITY') + count('ROOM_TYPE') + count('ROOM_OVERLAP') + count('MISSING_ROOM') > problems.length && (
+              <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">A lista apresenta as primeiras {problems.length} situações.</p>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function SummaryCard({ label, value, tone = 'text-slate-950' }: { label: string; value: number; tone?: string }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <p className="text-xs leading-5 text-slate-500">{label}</p>
+      <p className={`mt-1 text-2xl font-bold tabular-nums ${tone}`}>{value.toLocaleString('pt-PT')}</p>
     </div>
   );
 }

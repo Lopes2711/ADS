@@ -32,13 +32,30 @@ export function evaluateLessons(lessons: LessonRecord[], configs: RuleConfig[]):
     }
   }
 
-  const errorsCount = violations.filter((v) => v.severity === 'ERRO').length;
+  const errors = violations.filter((v) => v.severity === 'ERRO');
+  const warnings = violations.filter((v) => v.severity === 'AVISO');
+  const hardPenalty = errors.reduce((sum, violation) => sum + violation.weight, 0);
+  const softPenalty = warnings.reduce((sum, violation) => sum + violation.weight, 0);
+
+  // Cada regra atual gera, no máximo, n*(n-1)/2 violações (pares) ou n
+  // violações (uma por aula). Este limite superior permite normalizar o custo
+  // soft para um intervalo [0, 1), garantindo prioridade lexicográfica às hard.
+  const n = lessons.length;
+  const maxViolationsPerRule = Math.max(n, (n * (n - 1)) / 2);
+  const maximumActiveSoftWeight = configs
+    .filter((config) => config.isActive && config.severity === 'AVISO')
+    .reduce((sum, config) => sum + Math.max(0, config.weight), 0);
+  const maximumSoftPenalty = maxViolationsPerRule * maximumActiveSoftWeight;
+  const penalty = hardPenalty + softPenalty / (maximumSoftPenalty + 1);
+
   return {
     totalLessons: lessons.length,
     violations,
-    errorsCount,
-    warningsCount: violations.length - errorsCount,
-    penalty: violations.reduce((s, v) => s + v.weight, 0),
+    errorsCount: errors.length,
+    warningsCount: warnings.length,
+    hardPenalty,
+    softPenalty,
+    penalty,
     byRule,
   };
 }

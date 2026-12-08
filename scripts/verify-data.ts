@@ -17,7 +17,7 @@ console.log(ds.stats);
 t = performance.now();
 const rep = evaluateLessons(toLessonRecords(ds), defaultRuleConfigs());
 console.log(`Avaliação de regras: ${(performance.now() - t).toFixed(0)} ms`);
-console.log({ totalLessons: rep.totalLessons, violations: rep.violations.length, erros: rep.errorsCount, avisos: rep.warningsCount, penalty: rep.penalty });
+console.log({ totalLessons: rep.totalLessons, violations: rep.violations.length, erros: rep.errorsCount, avisos: rep.warningsCount, hardPenalty: rep.hardPenalty, softPenalty: rep.softPenalty, penalty: rep.penalty });
 console.table(rep.byRule);
 for (const code of Object.keys(rep.byRule)) {
   const v = rep.violations.find((x) => x.ruleCode === code);
@@ -29,7 +29,7 @@ const records = toLessonRecords(ds);
 const rooms = toRoomRecords(ds);
 const cfgs = defaultRuleConfigs();
 const roomCodes = ['ROOM_CAPACITY', 'ROOM_TYPE', 'MISSING_ROOM', 'ROOM_OVERLAP'];
-const show = (r: typeof rep) => ({ ...Object.fromEntries(roomCodes.map((c) => [c, r.byRule[c]?.count ?? 0])), penalidadeTotal: r.penalty });
+const show = (r: typeof rep) => ({ ...Object.fromEntries(roomCodes.map((c) => [c, r.byRule[c]?.count ?? 0])), penalidadeHard: r.hardPenalty, penalidadeSoftBruta: r.softPenalty, penalidadeTotal: r.penalty });
 
 t = performance.now();
 const sugAll = suggestRooms(records, rooms, { mode: 'all' });

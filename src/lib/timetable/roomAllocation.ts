@@ -1,11 +1,12 @@
 import type { LessonRecord, RoomRecord } from './types';
+import { calculateAHP, DEFAULT_AHP_COMPARISONS } from './ahp';
 
 /**
  * SUGESTÃO DE SALAS (Requisito 4).
  *
  * Restrições obrigatórias (hard): lotação >= inscritos, sala com a característica
  * pedida (ou tipo equivalente) e sala livre no intervalo da aula.
- * Critérios de qualidade (soft), com pesos configuráveis (ex.: calibrados com AHP):
+ * Critérios de qualidade (soft), com pesos fixos derivados por AHP:
  *   - desperdício de lugares: (lotação - inscritos) / lotação
  *   - características a mais: salas muito "especiais" devem ficar para quem precisa
  *   - estabilidade: manter a mesma sala para todas as aulas do mesmo turno
@@ -19,7 +20,12 @@ export interface AllocationWeights {
   stability: number;
 }
 
-export const DEFAULT_WEIGHTS: AllocationWeights = { waste: 1, extraFeatures: 0.3, stability: 0.5 };
+const defaultAHP = calculateAHP(DEFAULT_AHP_COMPARISONS);
+export const DEFAULT_WEIGHTS: AllocationWeights = {
+  waste: defaultAHP.weights.waste,
+  extraFeatures: defaultAHP.weights.extraFeatures,
+  stability: defaultAHP.weights.stability,
+};
 
 export interface RoomCandidate {
   roomId: string;
@@ -43,7 +49,6 @@ export interface RoomSuggestion {
 export interface AllocationOptions {
   /** 'unassigned': só aulas sem sala; 'all': volta a planear todas (ignora as salas atuais). */
   mode: 'unassigned' | 'all';
-  weights?: Partial<AllocationWeights>;
   /** Restringe a alocação a estas aulas (ex.: aulas criadas por um desdobramento). */
   onlyLessonIds?: Set<string>;
 }
@@ -64,7 +69,7 @@ const roomMatches = (room: RoomRecord, requested: string | null) => {
 };
 
 export function suggestRooms(lessons: LessonRecord[], rooms: RoomRecord[], options: AllocationOptions): RoomSuggestion[] {
-  const w = { ...DEFAULT_WEIGHTS, ...options.weights };
+  const w = DEFAULT_WEIGHTS;
   const toAllocate = lessons.filter(
     (l) => l.needsRoom && (options.mode === 'all' || l.roomId === null) && (!options.onlyLessonIds || options.onlyLessonIds.has(l.id)),
   );

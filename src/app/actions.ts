@@ -25,25 +25,56 @@ export async function seedDataAction(): Promise<void> {
   revalidatePath('/importar');
 }
 
-/**
- * Requisito 2: editar uma regra (ativar/desativar, severidade, peso e parâmetros).
- * As regras são dados: alterar uma regra não exige mexer no código.
- */
+/** Atualiza as opções de uma regra sem expor a estrutura técnica dos parâmetros. */
 export async function updateRuleAction(
   ruleId: string,
-  input: { isActive: boolean; severity: string; weight: number; parameters: string },
+  input: { isActive: boolean; parameters: string },
 ): Promise<{ ok: true } | { error: string }> {
-  if (input.severity !== 'ERRO' && input.severity !== 'AVISO') return { error: 'Severidade inválida.' };
-  if (!Number.isInteger(input.weight) || input.weight < 0 || input.weight > 100) return { error: 'O peso tem de ser um inteiro entre 0 e 100.' };
+
+  const rule = await prisma.rule.findUnique({ where: { id: ruleId }, select: { code: true } });
+  if (!rule) return { error: 'Não foi possível encontrar esta regra.' };
+
+  let received: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(input.parameters || '{}');
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+    const parsed: unknown = JSON.parse(input.parameters || '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+    received = parsed as Record<string, unknown>;
   } catch {
-    return { error: 'Os parâmetros têm de ser um objeto JSON válido, por exemplo {"maxDurationMinutes": 180}.' };
+    return { error: 'Não foi possível guardar as definições. Verifica os valores introduzidos.' };
   }
+
+  const numeric = (key: string, fallback: number) => {
+    const value = received[key];
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  };
+  let parameters: Record<string, unknown> = {};
+
+  if (rule.code === 'SCHEDULE_WINDOW') {
+    const minStartMinutes = numeric('minStartMinutes', 480);
+    const maxEndMinutes = numeric('maxEndMinutes', 1380);
+    const allowedWeekdays = Array.isArray(received.allowedWeekdays)
+      ? received.allowedWeekdays.filter((day): day is number => typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 7)
+      : [1, 2, 3, 4, 5, 6];
+    if (minStartMinutes < 0 || minStartMinutes > 1439 || maxEndMinutes < 1 || maxEndMinutes > 1439 || minStartMinutes >= maxEndMinutes || allowedWeekdays.length === 0) {
+      return { error: 'Define pelo menos um dia e um intervalo horário válido.' };
+    }
+    parameters = { minStartMinutes, maxEndMinutes, allowedWeekdays: [...new Set(allowedWeekdays)] };
+  } else if (rule.code === 'MAX_3H_CONSECUTIVAS') {
+    const maxDurationMinutes = numeric('maxDurationMinutes', 180);
+    const maxGapMinutes = numeric('maxGapMinutes', 0);
+    if (maxDurationMinutes < 30 || maxDurationMinutes > 600 || maxGapMinutes < 0 || maxGapMinutes > 120) {
+      return { error: 'Define uma duração entre 30 minutos e 10 horas e uma pausa entre 0 e 120 minutos.' };
+    }
+    parameters = { maxDurationMinutes, maxGapMinutes };
+  } else if (rule.code === 'ROOM_CAPACITY') {
+    const tolerancePercent = numeric('tolerancePercent', 0);
+    if (tolerancePercent < 0 || tolerancePercent > 50) return { error: 'A margem de tolerância deve estar entre 0% e 50%.' };
+    parameters = { tolerancePercent };
+  }
+
   await prisma.rule.update({
     where: { id: ruleId },
-    data: { isActive: input.isActive, severity: input.severity, weight: input.weight, parameters: input.parameters || '{}' },
+    data: { isActive: input.isActive, parameters: JSON.stringify(parameters) },
   });
   await evaluateScheduleRules();
   for (const path of ['/', '/regras', '/horarios', '/alocacao']) revalidatePath(path);
@@ -93,6 +124,7 @@ export type RoomMode = 'unassigned' | 'all';
 
 export interface RoomSuggestionRow {
   lessonId: string;
+  shiftId: string;
   label: string;
   when: string;
   enrolled: number;
@@ -122,7 +154,9 @@ const fmtWhen = (a: number, b: number) => {
 async function computeRoomSuggestions(mode: RoomMode) {
   const schedule = await getMainSchedule();
   if (!schedule) throw new Error('Não existe horário. Importa os CSV primeiro.');
-  const [lessons, rooms, configs] = await Promise.all([loadLessonRecords(schedule.id), loadRoomRecords(), loadRuleConfigs()]);
+  const [lessons, rooms, configs] = await Promise.all([
+    loadLessonRecords(schedule.id), loadRoomRecords(), loadRuleConfigs(),
+  ]);
   const suggestions = suggestRooms(lessons, rooms, { mode });
   return { schedule, lessons, rooms, configs, suggestions };
 }
@@ -132,16 +166,17 @@ export async function suggestRoomsAction(mode: RoomMode): Promise<RoomSuggestion
   const byId = new Map(lessons.map((l) => [l.id, l]));
   const before = evaluateLessons(lessons, configs);
   const after = evaluateLessons(applySuggestions(lessons, suggestions, rooms), configs);
+  const displaySuggestions = [...suggestions].sort((a, b) => Number(a.status !== 'SEM_SALA') - Number(b.status !== 'SEM_SALA'));
   return {
     total: suggestions.length,
     placed: suggestions.filter((s) => s.status === 'OK').length,
     unplaced: suggestions.filter((s) => s.status === 'SEM_SALA').length,
     penaltyBefore: before.penalty,
     penaltyAfter: after.penalty,
-    rows: suggestions.slice(0, 150).map((s) => {
+    rows: displaySuggestions.slice(0, 150).map((s) => {
       const l = byId.get(s.lessonId)!;
       return {
-        lessonId: l.id, label: `${l.courseAcronym} — ${l.shiftName}`, when: fmtWhen(l.start, l.end), enrolled: l.enrolled,
+        lessonId: l.id, shiftId: l.shiftId, label: `${l.courseAcronym} — ${l.shiftName}`, when: fmtWhen(l.start, l.end), enrolled: l.enrolled,
         requested: l.requestedFeature, current: l.roomName, suggested: s.roomName, capacity: s.capacity, status: s.status, reason: s.reason,
       };
     }),

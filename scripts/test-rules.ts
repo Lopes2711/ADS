@@ -4,7 +4,7 @@ import { evaluateLessons, defaultRuleConfigs } from '../src/lib/timetable/engine
 import type { LessonRecord } from '../src/lib/timetable/types';
 
 const H = 3_600_000;
-const base = 1_700_000_000_000;
+const base = new Date(2026, 11, 8).getTime();
 let n = 0;
 const lesson = (o: Partial<LessonRecord> & { startH: number; endH: number }): LessonRecord => {
   const { startH, endH, ...rest } = o;
@@ -17,6 +17,29 @@ const lesson = (o: Partial<LessonRecord> & { startH: number; endH: number }): Le
 const run = (ls: LessonRecord[], code: string) => evaluateLessons(ls, defaultRuleConfigs()).violations.filter((v) => v.ruleCode === code);
 const test = (name: string, fn: () => void) => { fn(); console.log('✔', name); };
 
+test('fim igual ao início é um intervalo inválido', () => {
+  assert.equal(run([lesson({ startH: 10, endH: 10 })], 'VALID_INTERVAL').length, 1);
+});
+test('fim anterior ao início é um intervalo inválido', () => {
+  assert.equal(run([lesson({ startH: 10, endH: 9 })], 'VALID_INTERVAL').length, 1);
+});
+test('intervalo normal é válido', () => {
+  assert.equal(run([lesson({ startH: 8, endH: 10 })], 'VALID_INTERVAL').length, 0);
+});
+test('mancha horária aceita dias úteis e sábado entre as 08:00 e as 23:00', () => {
+  const saturdayStart = new Date(2026, 11, 12, 8).getTime();
+  const saturdayEnd = new Date(2026, 11, 12, 10).getTime();
+  const saturday = lesson({ startH: 8, endH: 10, start: saturdayStart, end: saturdayEnd, dayKey: 20261212 });
+  assert.equal(run([lesson({ startH: 8, endH: 10 }), lesson({ startH: 22, endH: 23 }), saturday], 'SCHEDULE_WINDOW').length, 0);
+});
+test('mancha horária rejeita início antes das 08:00 e fim depois das 23:00', () => {
+  assert.equal(run([lesson({ startH: 7, endH: 9 }), lesson({ startH: 22, endH: 23.5 })], 'SCHEDULE_WINDOW').length, 2);
+});
+test('mancha horária rejeita aulas ao domingo', () => {
+  const sundayStart = new Date(2026, 11, 13, 9).getTime();
+  const sundayEnd = new Date(2026, 11, 13, 10).getTime();
+  assert.equal(run([lesson({ startH: 9, endH: 10, start: sundayStart, end: sundayEnd, dayKey: 20261213 })], 'SCHEDULE_WINDOW').length, 1);
+});
 test('2h + 2h seguidas da mesma UC/turma violam as 3h', () => {
   assert.equal(run([lesson({ startH: 0, endH: 2, shiftId: 'A' }), lesson({ startH: 2, endH: 4, shiftId: 'B', roomId: 'R2' })], 'MAX_3H_CONSECUTIVAS').length, 1);
 });
@@ -52,4 +75,39 @@ test('capacidade, característica pedida e sala em falta', () => {
   assert.equal(run([lesson({ startH: 0, endH: 1, requestedFeature: 'Laboratório de Informática', roomFeatures: ['Laboratório de Informática'] })], 'ROOM_TYPE').length, 0);
   assert.equal(run([lesson({ startH: 0, endH: 1, roomId: null, roomName: null })], 'MISSING_ROOM').length, 1);
   assert.equal(run([lesson({ startH: 0, endH: 1, roomId: null, roomName: null, needsRoom: false })], 'MISSING_ROOM').length, 0);
+});
+
+
+test('uma penalização hard prevalece sobre qualquer penalização soft', () => {
+  const lessons = Array.from({ length: 10 }, (_, i) => lesson({
+    startH: 8 + i,
+    endH: 9 + i,
+    roomId: null,
+    roomName: null,
+  }));
+  const softConfigs = defaultRuleConfigs().map((config) => ({
+    ...config,
+    isActive: config.code === 'MISSING_ROOM',
+    severity: config.code === 'MISSING_ROOM' ? 'AVISO' as const : config.severity,
+    weight: config.code === 'MISSING_ROOM' ? 100 : config.weight,
+  }));
+  const hardConfigs = defaultRuleConfigs().map((config) => ({
+    ...config,
+    isActive: config.code === 'VALID_INTERVAL',
+    severity: config.code === 'VALID_INTERVAL' ? 'ERRO' as const : config.severity,
+    weight: config.code === 'VALID_INTERVAL' ? 1 : config.weight,
+  }));
+  const softOnly = evaluateLessons(lessons, softConfigs);
+  const hardOnly = evaluateLessons([lesson({ startH: 8, endH: 7 })], hardConfigs);
+  assert.ok(softOnly.softPenalty > 0);
+  assert.ok(softOnly.penalty < 1);
+  assert.equal(hardOnly.hardPenalty, 1);
+  assert.ok(hardOnly.penalty > softOnly.penalty);
+});
+
+
+test('timestamps inválidos são sinalizados sem interromper a avaliação', () => {
+  const invalid = lesson({ startH: 8, endH: 9, start: Number.NaN, end: Number.POSITIVE_INFINITY });
+  assert.equal(run([invalid], 'VALID_INTERVAL').length, 1);
+  assert.equal(run([invalid], 'SCHEDULE_WINDOW').length, 1);
 });

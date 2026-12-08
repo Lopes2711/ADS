@@ -1,87 +1,62 @@
-import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
-import { seedDataAction } from '@/app/actions';
+import { getMainSchedule } from '@/lib/scheduleData';
 import { CsvImportForm } from '@/components/CsvImportForm';
 
 // @next-codemod-ignore
 export const instant = false;
 
-
 export default async function ImportarPage() {
-  const [coursesCount, shiftsCount, professorsCount, roomsCount, lessonsCount, rulesCount, violationsCount] =
-    await Promise.all([
-      prisma.course.count(),
-      prisma.shift.count(),
-      prisma.professor.count(),
-      prisma.room.count(),
-      prisma.lesson.count(),
-      prisma.rule.count(),
-      prisma.violation.count(),
-    ]);
+  const schedule = await getMainSchedule();
+  const scheduleId = schedule?.id ?? '';
+  const [coursesCount, shiftsCount, roomsCount, lessonsCount] = await Promise.all([
+    prisma.course.count(),
+    prisma.shift.count({ where: { lessons: { some: { scheduleId } } } }),
+    prisma.room.count(),
+    prisma.lesson.count({ where: { scheduleId } }),
+  ]);
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Transformação &amp; Estado da BD</h1>
-          <p className="text-slate-500 text-sm mt-1">Requisito 2 — Registos armazenados no SQLite via Prisma</p>
-        </div>
-        <Link href="/" className="text-sm text-blue-600 hover:underline">&larr; Voltar ao Início</Link>
-      </div>
-
-      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
-        <h2 className="font-semibold text-slate-900">Importar CSV</h2>
-        <p className="text-xs text-slate-500">
-          Transforma o horário e o catálogo de salas no modelo relacional e avalia de imediato as regras ativas.
+    <div className="space-y-7">
+      <header>
+        <p className="text-sm font-medium text-blue-700">Dados do horário</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Importar horário</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+          Carregue o ficheiro de horários e o catálogo de salas. A aplicação atualiza os dados e verifica automaticamente as regras do horário.
         </p>
-        <CsvImportForm />
-      </div>
+      </header>
 
-      {/* Tabela de Contagem dos Registos */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-slate-900">Estado Atual dos Dados</h2>
-          <form action={seedDataAction}>
-            <button
-              type="submit"
-              className="text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium px-3 py-1.5 rounded transition cursor-pointer"
-            >
-              🔄 Recarregar Dados Demo
-            </button>
-          </form>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-950">Selecionar ficheiros</h2>
+          <p className="mt-1 text-sm text-slate-600">São necessários os dois ficheiros CSV: o horário e o catálogo de salas.</p>
         </div>
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-900">
+          A importação substitui os dados atualmente carregados e elimina as versões alternativas guardadas. As regras configuradas são mantidas.
+        </div>
+        <CsvImportForm hasExistingData={Boolean(schedule)} />
+      </section>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-          <div className="p-3 bg-slate-50 rounded border border-slate-100">
-            <div className="text-2xl font-bold text-slate-900">{coursesCount}</div>
-            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">UCs (Courses)</div>
-          </div>
-          <div className="p-3 bg-slate-50 rounded border border-slate-100">
-            <div className="text-2xl font-bold text-slate-900">{shiftsCount}</div>
-            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">Turnos (Shifts)</div>
-          </div>
-          <div className="p-3 bg-slate-50 rounded border border-slate-100">
-            <div className="text-2xl font-bold text-slate-900">{professorsCount}</div>
-            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">Docentes</div>
-          </div>
-          <div className="p-3 bg-slate-50 rounded border border-slate-100">
-            <div className="text-2xl font-bold text-slate-900">{roomsCount}</div>
-            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">Salas (Rooms)</div>
-          </div>
-          <div className="p-3 bg-slate-50 rounded border border-slate-100">
-            <div className="text-2xl font-bold text-slate-900">{lessonsCount}</div>
-            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">Aulas (Lessons)</div>
-          </div>
-          <div className="p-3 bg-slate-50 rounded border border-slate-100">
-            <div className="text-2xl font-bold text-blue-600">{rulesCount}</div>
-            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">Regras</div>
-          </div>
-          <div className="p-3 bg-slate-50 rounded border border-slate-100">
-            <div className="text-2xl font-bold text-rose-600">{violationsCount}</div>
-            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">Violações</div>
-          </div>
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-950">Dados atualmente carregados</h2>
+          <p className="mt-1 text-sm text-slate-600">{schedule ? schedule.name : 'Ainda não foi importado nenhum horário.'}</p>
         </div>
-      </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <SummaryCard label="Aulas" value={lessonsCount} />
+          <SummaryCard label="Turnos" value={shiftsCount} />
+          <SummaryCard label="Unidades curriculares" value={coursesCount} />
+          <SummaryCard label="Salas" value={roomsCount} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SummaryCard({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <p className="text-sm text-slate-500">{label}</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{value.toLocaleString('pt-PT')}</p>
     </div>
   );
 }

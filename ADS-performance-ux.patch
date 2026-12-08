@@ -1,0 +1,576 @@
+diff --git a/scripts/test-allocation.ts b/scripts/test-allocation.ts
+index 6e109a8..1f09f1a 100644
+--- a/scripts/test-allocation.ts
++++ b/scripts/test-allocation.ts
+@@ -86,6 +86,14 @@ test('não recomenda desdobramento quando não existem salas suficientes para as
+   assert.equal(findSplitRecommendations(ls, [room('Media', 40)]).length, 0);
+ });
+ 
++test('não recomenda desdobramento quando as sessões do próprio turno se sobrepõem', () => {
++  const ls = [
++    lesson({ shiftId: 'OVERLAP', enrolled: 80, startH: 0, endH: 2 }),
++    lesson({ shiftId: 'OVERLAP', enrolled: 80, startH: 1, endH: 3 }),
++  ];
++  assert.equal(findSplitRecommendations(ls, [room('Media', 40), room('Grande', 45)]).length, 0);
++});
++
+ test('desdobrar com o mesmo docente em paralelo introduz sobreposição de docente', () => {
+   const ls = [lesson({ enrolled: 50, roomId: 'Grande', roomName: 'Grande', roomCapacity: 100, professorId: 'P', professorName: 'Prof' })];
+   const r = simulateChanges(ls, [{ kind: 'splitShift', shiftId: 'S1', professorForNewParts: 'same', autoRooms: true }], defaultRuleConfigs(), rooms);
+diff --git a/src/app/globals.css b/src/app/globals.css
+index a8765ec..938b4ff 100644
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -203,3 +203,32 @@ main .space-y-4 > :not(:first-child) { margin-top: 17px; }
+ .rule-toggle-copy small { color: #7d8e9d; font-size: 11px; line-height: 1.4; }
+ main .hover\:bg-blue-800:hover { background-color: var(--primary-dark); }
+ main .hover\:text-blue-900:hover { color: var(--primary-dark); }
++
++/* Readability pass: larger typography and clearer navigation throughout the app. */
++.nav-group-label { font-size: 11px; }
++.nav-link { font-size: 14px; }
++.brand-copy small, .sidebar-bottom strong { font-size: 12px; }
++.sidebar-bottom small { font-size: 11px; }
++.workspace-kicker { font-size: 10px; }
++.workspace-title { font-size: 14px; }
++.workspace-environment { font-size: 12px; }
++.app-footer { font-size: 12px; }
++
++main h1 { font-size: clamp(30px, 2.4vw, 36px) !important; }
++main h2 { font-size: 21px !important; }
++main h3 { font-size: 17px !important; }
++main .text-sm { font-size: 15px !important; }
++main .text-xs { font-size: 13px !important; }
++main .text-\[11px\] { font-size: 12px !important; }
++main .text-\[10px\] { font-size: 12px !important; }
++main thead th { font-size: 12px; }
++main tbody td { font-size: 14px; }
++main button { min-height: 43px; font-size: 14px; }
++main input:not([type="checkbox"]):not([type="radio"]), main select, main textarea { font-size: 15px; }
++.schedule-search label, .schedule-filter label { font-size: 13px; }
++.schedule-result-line { font-size: 13px; }
++
++@media (max-width: 850px) {
++  .workspace-title { font-size: 13px; }
++  .mobile-nav-link { font-size: 13px; }
++}
+diff --git a/src/app/mudancas/page.tsx b/src/app/mudancas/page.tsx
+index 6dcb41f..2bbf4e3 100644
+--- a/src/app/mudancas/page.tsx
++++ b/src/app/mudancas/page.tsx
+@@ -1,8 +1,7 @@
+ import Link from 'next/link';
+ import { prisma } from '@/lib/prisma';
+ import { ScenarioSimulator } from '@/components/ScenarioSimulator';
+-import { getMainSchedule, loadRoomRecords } from '@/lib/scheduleData';
+-import { loadLessonRecords } from '@/lib/ruleEngine';
++import { getMainSchedule, loadRoomRecords, loadSplitRecommendationLessons } from '@/lib/scheduleData';
+ import { findSplitRecommendations } from '@/lib/timetable/splitRecommendations';
+ 
+ // @next-codemod-ignore
+@@ -22,7 +21,7 @@ export default async function MudancasPage({ searchParams }: { searchParams: Pro
+     prisma.professor.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+     prisma.schedule.findMany({ orderBy: [{ isMain: 'desc' }, { createdAt: 'desc' }], include: { _count: { select: { lessons: true } } } }),
+     prisma.violation.groupBy({ by: ['scheduleId'], _count: true }),
+-    schedule ? loadLessonRecords(schedule.id) : Promise.resolve([]),
++    schedule ? loadSplitRecommendationLessons(schedule.id) : Promise.resolve([]),
+     schedule ? loadRoomRecords() : Promise.resolve([]),
+   ]);
+   const violationsOf = (id: string) => violationCounts.find((v) => v.scheduleId === id)?._count ?? 0;
+@@ -35,7 +34,7 @@ export default async function MudancasPage({ searchParams }: { searchParams: Pro
+       <header className="space-y-2">
+         <p className="text-xs font-bold uppercase tracking-widest text-blue-700">Planeamento</p>
+         <h1>Alterações ao horário</h1>
+-        <p className="max-w-3xl text-sm text-slate-600">Experimente desdobrar turnos ou alterar docentes. As mudanças são avaliadas antes de guardar uma nova versão, sem modificar o horário principal.</p>
++        <p className="max-w-3xl text-sm text-slate-600">Teste alterações e guarde-as como uma nova versão, sem alterar o horário principal.</p>
+       </header>
+ 
+       {schedules.length === 0 ? (
+@@ -57,7 +56,7 @@ export default async function MudancasPage({ searchParams }: { searchParams: Pro
+       )}
+ 
+       <div className="space-y-3">
+-        <div><h2>Versões guardadas ({schedules.length})</h2><p className="mt-1 text-sm text-slate-600">O horário principal mantém-se inalterado. As simulações guardadas surgem aqui para consulta.</p></div>
++        <div><h2>Versões guardadas ({schedules.length})</h2><p className="mt-1 text-sm text-slate-600">Consulte os horários simulados.</p></div>
+         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+           <table className="w-full text-left text-sm">
+             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+diff --git a/src/components/ScenarioSimulator.tsx b/src/components/ScenarioSimulator.tsx
+index 0ac94bb..bfaeef7 100644
+--- a/src/components/ScenarioSimulator.tsx
++++ b/src/components/ScenarioSimulator.tsx
+@@ -1,6 +1,6 @@
+ 'use client';
+ 
+-import { useState, useTransition } from 'react';
++import { useRef, useState, useTransition } from 'react';
+ import { useRouter } from 'next/navigation';
+ import { createScenarioAction, simulateChangesAction } from '@/app/actions';
+ import type { Change, ChangeImpact } from '@/lib/timetable/scenario';
+@@ -30,6 +30,7 @@ export function ScenarioSimulator({
+ }) {
+   const router = useRouter();
+   const [pending, start] = useTransition();
++  const simulationFormRef = useRef<HTMLDivElement>(null);
+   const [kind, setKind] = useState<'splitShift' | 'changeProfessor'>(initialRecommendation ? 'splitShift' : initialKind);
+   const [shiftId, setShiftId] = useState(initialRecommendation?.shiftId ?? initialShiftId);
+   const [parts, setParts] = useState(initialRecommendation?.parts ?? 2);
+@@ -73,7 +74,8 @@ export function ScenarioSimulator({
+     }]);
+     setSim(null);
+     setScenarioName('');
+-    setMessage('Proposta preparada com base nas salas compatíveis e disponíveis. Avalie o impacto antes de guardar a nova versão.');
++    setMessage('Proposta preparada. Avalie o impacto para continuar.');
++    simulationFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+   };
+ 
+   const addChange = () => {
+@@ -96,9 +98,10 @@ export function ScenarioSimulator({
+ 
+   const simulate = () =>
+     start(async () => {
+-      setMessage(null);
++      setMessage('A avaliar o impacto da alteração…');
+       try {
+         setSim(await simulateChangesAction(changes.map((c) => c.change)));
++        setMessage('Avaliação concluída. Reveja os resultados antes de guardar.');
+       } catch (error) {
+         const knownMessage = error instanceof Error && [
+           'Adiciona pelo menos uma mudança.',
+@@ -114,7 +117,7 @@ export function ScenarioSimulator({
+ 
+   const save = () =>
+     start(async () => {
+-      setMessage(null);
++      setMessage('A guardar a nova versão…');
+       try {
+         const r = await createScenarioAction(scenarioName, changes.map((c) => c.change));
+         setMessage(`Nova versão guardada. Foram encontradas ${r.violations} situações a rever.`);
+@@ -131,14 +134,12 @@ export function ScenarioSimulator({
+         <div>
+           <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-blue-700">Análise automática</p>
+           <h2>Turnos que podem beneficiar de desdobramento</h2>
+-          <p className="mt-1 max-w-3xl text-sm text-slate-600">
+-            A aplicação compara a lotação do turno com as salas compatíveis e disponíveis em cada sessão. Só sugere um desdobramento quando não há uma sala individual adequada e consegue atribuir salas a todas as partes, em simultâneo. O número de inscritos, por si só, não determina a decisão.
+-          </p>
++          <p className="mt-1 max-w-3xl text-sm text-slate-600">Sugestões para turnos sem sala individual adequada, com salas livres para todas as partes.</p>
+           {recommendations.length > 0 && <p className="text-xs font-medium text-slate-500">Foram identificados {recommendations.length} turnos com uma alternativa de desdobramento viável.</p>}
+         </div>
+         {recommendations.length === 0 ? (
+           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+-            Não foi identificado nenhum desdobramento viável com as salas e horários atuais. Quando uma sala individual adequada está disponível, a primeira opção deve ser corrigir a atribuição de sala.
++            Não existem desdobramentos viáveis com as salas disponíveis.
+           </div>
+         ) : (
+           <div className="space-y-3">
+@@ -154,10 +155,8 @@ export function ScenarioSimulator({
+                   </div>
+                   <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                     <p className="text-sm font-semibold text-slate-900">Proposta: {recommendation.parts} partes de {recommendation.partSizes.join(' + ')}</p>
+-                    <p className="mt-1 text-xs leading-5 text-slate-600">
+-                      Não existe uma sala individual adequada em {recommendation.sessionsWithoutSingleRoom} de {recommendation.lessonCount} sessões. Nessas sessões, a maior sala compatível e livre tem entre {recommendation.smallestAvailableCapacity} e {recommendation.largestAvailableCapacity} lugares. A simulação encontrou salas para todas as partes.
+-                    </p>
+-                    <p className="mt-2 text-xs font-medium text-slate-600">Exemplo de distribuição numa sessão · {recommendation.exampleDate}, {recommendation.exampleTime}</p>
++                    <p className="mt-1 text-sm text-slate-600">Sem sala adequada em {recommendation.sessionsWithoutSingleRoom} de {recommendation.lessonCount} sessões. Salas livres: {recommendation.smallestAvailableCapacity}–{recommendation.largestAvailableCapacity} lugares.</p>
++                    <p className="mt-2 text-sm font-medium text-slate-700">Exemplo · {recommendation.exampleDate}, {recommendation.exampleTime}</p>
+                     <ul className="mt-1 space-y-1 text-xs text-slate-700">
+                       {recommendation.exampleRooms.map((room) => (
+                         <li key={`${room.shiftName}-${room.roomName}`} className="flex flex-wrap justify-between gap-2">
+@@ -166,7 +165,6 @@ export function ScenarioSimulator({
+                         </li>
+                       ))}
+                     </ul>
+-                    {recommendation.requestedFeature && <p className="mt-2 text-[11px] text-slate-500">Característica necessária: {recommendation.requestedFeature}</p>}
+                   </div>
+                   <button
+                     type="button"
+@@ -187,11 +185,11 @@ export function ScenarioSimulator({
+         )}
+       </section>
+ 
+-      <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
++      <div ref={simulationFormRef} className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 scroll-mt-24">
+       <div>
+         <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-blue-700">Simulação segura</p>
+         <h2>Preparar uma alteração</h2>
+-        <p className="mt-1 max-w-3xl text-sm text-slate-600">As propostas acima identificam os turnos que podem beneficiar de desdobramento. Também pode preparar manualmente um desdobramento ou uma mudança de docente. Nenhuma alteração afeta o horário principal antes de guardar uma nova versão.</p>
++        <p className="mt-1 max-w-3xl text-sm text-slate-600">Prepare um desdobramento ou altere o docente. O horário principal só muda quando guardar uma nova versão.</p>
+       </div>
+ 
+       <div className="grid sm:grid-cols-2 gap-3 text-sm">
+@@ -208,7 +206,6 @@ export function ScenarioSimulator({
+             <option value="">Seleciona um turno…</option>
+             {shifts.map((shift) => <option key={shift.id} value={shift.id}>{shift.acronym} · {shift.name} ({shift.enrolled} inscritos)</option>)}
+           </select>
+-          <span className="text-xs text-slate-500">Podes escrever a primeira letra para navegar na lista.</span>
+         </label>
+ 
+         {kind === 'splitShift' ? (
+@@ -242,7 +239,7 @@ export function ScenarioSimulator({
+             ))}
+           </ol></div>
+           <button onClick={simulate} disabled={pending} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+-            {pending ? 'A comparar…' : 'Avaliar alterações'}
++            {pending ? 'A avaliar impacto…' : 'Avaliar alterações'}
+           </button>
+         </div>
+       )}
+@@ -281,7 +278,6 @@ function ComparisonCard({ label, before, after, tone }: { label: string; before:
+     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+       <p className="text-sm text-slate-600">{label}</p>
+       <p className={`mt-1 text-2xl font-bold tabular-nums ${valueTone}`}>{before.toLocaleString('pt-PT')} <span className="text-slate-400">→</span> {after.toLocaleString('pt-PT')}</p>
+-      <p className="mt-1 text-xs text-slate-500">Antes → depois</p>
+     </div>
+   );
+ }
+@@ -305,40 +301,45 @@ function ImpactCard({ index, impact }: { index: number; impact: ChangeImpact })
+         <span className="mx-2 text-slate-300">·</span>
+         Pontos a rever: <b>{impact.before.warnings} → {impact.after.warnings}</b>
+       </p>
+-      {impact.deltaByRule.length > 0 && (
+-        <div className="overflow-x-auto">
+-          <table className="w-full text-left text-sm">
+-            <thead className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+-              <tr><th className="py-2 pr-3">Situação</th><th className="py-2 pr-3">Antes</th><th className="py-2 pr-3">Depois</th><th className="py-2">Diferença</th></tr>
+-            </thead>
+-            <tbody>
+-              {impact.deltaByRule.map((item) => (
+-                <tr key={item.ruleCode} className="border-t border-slate-100">
+-                  <td className="py-2 pr-3 text-slate-700">{getRuleLabel(item.ruleCode)}</td>
+-                  <td className="py-2 pr-3 tabular-nums">{item.before}</td>
+-                  <td className="py-2 pr-3 tabular-nums">{item.after}</td>
+-                  <td className={`py-2 font-semibold tabular-nums ${item.delta > 0 ? 'text-rose-700' : item.delta < 0 ? 'text-emerald-700' : 'text-slate-500'}`}>{countChange(item.delta)}</td>
+-                </tr>
+-              ))}
+-            </tbody>
+-          </table>
+-        </div>
+-      )}
+-      {impact.introduced.length > 0 && (
+-        <div className="rounded-md bg-rose-50 p-3">
+-          <p className="text-sm font-semibold text-rose-800">Situações novas ({impact.introduced.length})</p>
+-          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-rose-900">{impact.introduced.map((item, i) => <li key={i}>{item.description}</li>)}</ul>
+-        </div>
+-      )}
+-      {impact.resolved.length > 0 && (
+-        <div className="rounded-md bg-emerald-50 p-3">
+-          <p className="text-sm font-semibold text-emerald-800">Situações resolvidas ({impact.resolved.length})</p>
+-          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-emerald-900">{impact.resolved.map((item, i) => <li key={i}>{item.description}</li>)}</ul>
++      <details className="rounded-lg border border-slate-100 bg-slate-50 p-3">
++        <summary className="text-sm font-semibold text-slate-700">Ver detalhe do impacto</summary>
++        <div className="mt-3 space-y-3">
++          {impact.deltaByRule.length > 0 && (
++            <div className="overflow-x-auto">
++              <table className="w-full text-left text-sm">
++                <thead className="text-xs font-semibold uppercase tracking-wide text-slate-500">
++                  <tr><th className="py-2 pr-3">Situação</th><th className="py-2 pr-3">Antes</th><th className="py-2 pr-3">Depois</th><th className="py-2">Diferença</th></tr>
++                </thead>
++                <tbody>
++                  {impact.deltaByRule.map((item) => (
++                    <tr key={item.ruleCode} className="border-t border-slate-100">
++                      <td className="py-2 pr-3 text-slate-700">{getRuleLabel(item.ruleCode)}</td>
++                      <td className="py-2 pr-3 tabular-nums">{item.before}</td>
++                      <td className="py-2 pr-3 tabular-nums">{item.after}</td>
++                      <td className={`py-2 font-semibold tabular-nums ${item.delta > 0 ? 'text-rose-700' : item.delta < 0 ? 'text-emerald-700' : 'text-slate-500'}`}>{countChange(item.delta)}</td>
++                    </tr>
++                  ))}
++                </tbody>
++              </table>
++            </div>
++          )}
++          {impact.introduced.length > 0 && (
++            <div className="rounded-md bg-rose-50 p-3">
++              <p className="text-sm font-semibold text-rose-800">Situações novas ({impact.introduced.length})</p>
++              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-rose-900">{impact.introduced.map((item, i) => <li key={i}>{item.description}</li>)}</ul>
++            </div>
++          )}
++          {impact.resolved.length > 0 && (
++            <div className="rounded-md bg-emerald-50 p-3">
++              <p className="text-sm font-semibold text-emerald-800">Situações resolvidas ({impact.resolved.length})</p>
++              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-emerald-900">{impact.resolved.map((item, i) => <li key={i}>{item.description}</li>)}</ul>
++            </div>
++          )}
++          {impact.introduced.length === 0 && impact.resolved.length === 0 && (
++            <p className="text-sm text-slate-500">Sem novas situações nem situações resolvidas.</p>
++          )}
+         </div>
+-      )}
+-      {impact.introduced.length === 0 && impact.resolved.length === 0 && (
+-        <p className="text-sm text-slate-500">Esta alteração não criou nem resolveu situações detetadas.</p>
+-      )}
++      </details>
+     </article>
+   );
+ }
+diff --git a/src/lib/scheduleData.ts b/src/lib/scheduleData.ts
+index 552e4a1..b116ef9 100644
+--- a/src/lib/scheduleData.ts
++++ b/src/lib/scheduleData.ts
+@@ -1,5 +1,6 @@
+ import { prisma } from './prisma';
+ import type { RoomRecord } from './timetable/types';
++import type { SplitRecommendationLesson } from './timetable/splitRecommendations';
+ 
+ /** Horário ativo (o principal; se não houver, o primeiro). */
+ export async function getMainSchedule() {
+@@ -13,3 +14,48 @@ export async function loadRoomRecords(): Promise<RoomRecord[]> {
+     features: r.features.map((f) => f.name),
+   }));
+ }
++
++
++/** Carrega apenas os campos necessários para detetar propostas de desdobramento. */
++export async function loadSplitRecommendationLessons(scheduleId: string): Promise<SplitRecommendationLesson[]> {
++  const lessons = await prisma.lesson.findMany({
++    where: { scheduleId },
++    select: {
++      id: true,
++      startTime: true,
++      endTime: true,
++      shiftId: true,
++      roomId: true,
++      shift: {
++        select: {
++          name: true,
++          parentShiftId: true,
++          enrolledStudents: true,
++          roomTypeReq: true,
++          needsRoom: true,
++          course: { select: { acronym: true } },
++        },
++      },
++    },
++  });
++
++  return lessons.map((lesson) => {
++    const start = lesson.startTime.getTime();
++    const end = lesson.endTime.getTime();
++    const date = lesson.startTime;
++    return {
++      id: lesson.id,
++      shiftId: lesson.shiftId,
++      shiftName: lesson.shift.name,
++      courseAcronym: lesson.shift.course.acronym,
++      parentShiftId: lesson.shift.parentShiftId,
++      enrolled: lesson.shift.enrolledStudents,
++      requestedFeature: lesson.shift.roomTypeReq,
++      needsRoom: lesson.shift.needsRoom,
++      roomId: lesson.roomId,
++      start,
++      end,
++      dayKey: date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate(),
++    };
++  });
++}
+diff --git a/src/lib/timetable/splitRecommendations.ts b/src/lib/timetable/splitRecommendations.ts
+index d4e5a32..25d0544 100644
+--- a/src/lib/timetable/splitRecommendations.ts
++++ b/src/lib/timetable/splitRecommendations.ts
+@@ -1,11 +1,9 @@
+-import { applyChange } from './scenario';
+ import type { LessonRecord, RoomRecord } from './types';
+ 
+ /**
+  * Recomendações de desdobramento baseadas na capacidade e disponibilidade reais
+- * das salas. Não existe um limite arbitrário de inscritos: só se propõe dividir
+- * quando não há uma sala individual adequada e quando o motor consegue atribuir
+- * uma sala a todas as partes em todas as sessões do turno.
++ * das salas. A verificação é deliberadamente leve: não volta a executar o
++ * algoritmo completo de alocação sobre o horário inteiro para cada turno.
+  */
+ export interface SplitRecommendation {
+   shiftId: string;
+@@ -24,12 +22,22 @@ export interface SplitRecommendation {
+   exampleTime: string;
+ }
+ 
++export type SplitRecommendationLesson = Pick<LessonRecord,
++  'id' | 'shiftId' | 'shiftName' | 'courseAcronym' | 'parentShiftId' | 'enrolled' |
++  'requestedFeature' | 'needsRoom' | 'roomId' | 'start' | 'end' | 'dayKey'
++>;
++
+ interface OccupiedInterval {
+   shiftId: string;
+   start: number;
+   end: number;
+ }
+ 
++interface SessionAvailability {
++  lesson: SplitRecommendationLesson;
++  rooms: RoomRecord[];
++}
++
+ const overlaps = (aStart: number, aEnd: number, bStart: number, bEnd: number) =>
+   aStart < bEnd && bStart < aEnd;
+ 
+@@ -46,10 +54,20 @@ function distributeStudents(enrolled: number, parts: number): number[] {
+   return Array.from({ length: parts }, (_, index) => base + (index < extra ? 1 : 0));
+ }
+ 
+-function canFitParts(capacities: number[], partSizes: number[]): boolean {
+-  const available = capacities.slice().sort((a, b) => b - a);
+-  const required = partSizes.slice().sort((a, b) => b - a);
+-  return available.length >= required.length && required.every((size, index) => available[index] >= size);
++/** Atribui a cada grupo a sala mais pequena que ainda tem capacidade suficiente. */
++function assignRooms(availableRooms: RoomRecord[], partSizes: number[]): RoomRecord[] | null {
++  const remaining = [...availableRooms].sort((a, b) => a.capacity - b.capacity || a.name.localeCompare(b.name));
++  const largestGroups = [...partSizes].sort((a, b) => b - a);
++  const assigned: RoomRecord[] = [];
++
++  for (const groupSize of largestGroups) {
++    const index = remaining.findIndex((room) => room.capacity >= groupSize);
++    if (index < 0) return null;
++    assigned.push(remaining[index]);
++    remaining.splice(index, 1);
++  }
++
++  return assigned;
+ }
+ 
+ function formatDate(timestamp: number): string {
+@@ -62,12 +80,13 @@ function formatTime(start: number, end: number): string {
+ }
+ 
+ export function findSplitRecommendations(
+-  lessons: LessonRecord[],
++  lessons: SplitRecommendationLesson[],
+   rooms: RoomRecord[],
+   maxParts = 6,
+ ): SplitRecommendation[] {
+   if (lessons.length === 0 || rooms.length === 0) return [];
+ 
++  // Índice de ocupação construído uma única vez para todo o horário.
+   const occupied = new Map<string, Map<number, OccupiedInterval[]>>();
+   for (const lesson of lessons) {
+     if (!lesson.roomId) continue;
+@@ -79,7 +98,7 @@ export function findSplitRecommendations(
+     else byDay.set(lesson.dayKey, [entry]);
+   }
+ 
+-  const grouped = new Map<string, LessonRecord[]>();
++  const grouped = new Map<string, SplitRecommendationLesson[]>();
+   for (const lesson of lessons) {
+     if (lesson.parentShiftId) continue;
+     const group = grouped.get(lesson.shiftId);
+@@ -92,9 +111,21 @@ export function findSplitRecommendations(
+     const first = shiftLessons[0];
+     if (!first.needsRoom || first.enrolled <= 1 || shiftLessons.some((lesson) => !lesson.needsRoom)) continue;
+ 
+-    // Os espaços já atribuídos ao próprio turno são libertados, porque o
+-    // desdobramento substitui as sessões originais por sessões paralelas.
+-    const availability = shiftLessons.map((lesson) => {
++    // Um desdobramento só é válido quando as sessões originais do turno não
++    // colidem entre si. As partes novas decorrem em paralelo em cada sessão.
++    const orderedLessons = [...shiftLessons].sort((a, b) => a.dayKey - b.dayKey || a.start - b.start || a.end - b.end);
++    let hasInternalOverlap = false;
++    let previous: SplitRecommendationLesson | undefined;
++    for (const lesson of orderedLessons) {
++      if (previous && previous.dayKey === lesson.dayKey && overlaps(previous.start, previous.end, lesson.start, lesson.end)) {
++        hasInternalOverlap = true;
++        break;
++      }
++      previous = lesson;
++    }
++    if (hasInternalOverlap) continue;
++
++    const availability: SessionAvailability[] = shiftLessons.map((lesson) => {
+       const availableRooms = rooms.filter((room) => {
+         if (room.capacity <= 0 || !matchesRequirement(room, lesson.requestedFeature)) return false;
+         const intervals = occupied.get(room.id)?.get(lesson.dayKey) ?? [];
+@@ -102,64 +133,43 @@ export function findSplitRecommendations(
+           interval.shiftId !== shiftId && overlaps(lesson.start, lesson.end, interval.start, interval.end),
+         );
+       });
+-      return { lesson, capacities: availableRooms.map((room) => room.capacity) };
++      return { lesson, rooms: availableRooms };
+     });
+ 
+-    const sessionsWithoutRoomForEveryone = availability.filter(({ lesson, capacities }) =>
+-      !capacities.some((capacity) => capacity >= lesson.enrolled),
++    const sessionsWithoutSingleRoom = availability.filter(({ lesson, rooms: available }) =>
++      !available.some((room) => room.capacity >= lesson.enrolled),
++    );
++    if (sessionsWithoutSingleRoom.length === 0) continue;
++
++    const largestRoomsForThoseSessions = sessionsWithoutSingleRoom.map(({ rooms: available }) =>
++      Math.max(0, ...available.map((room) => room.capacity)),
+     );
+-    const sessionsWithoutSingleRoom = sessionsWithoutRoomForEveryone.length;
+-    const largestRoomsForThoseSessions = sessionsWithoutRoomForEveryone
+-      .map(({ capacities }) => Math.max(0, ...capacities));
+     const smallestAvailableCapacity = Math.min(...largestRoomsForThoseSessions);
+     const largestAvailableCapacity = Math.max(...largestRoomsForThoseSessions);
+ 
+-    // Se existir uma sala adequada e livre para cada sessão, a solução correta
+-    // é a alocação de salas, não o desdobramento.
+-    if (sessionsWithoutSingleRoom === 0) continue;
+-
+     let selectedParts: number | null = null;
+-    let selectedState: ReturnType<typeof applyChange>['state'] | null = null;
+     let selectedSizes: number[] = [];
+-
+     for (let parts = 2; parts <= maxParts; parts++) {
+       const sizes = distributeStudents(first.enrolled, parts);
+-      if (!availability.every(({ capacities }) => canFitParts(capacities, sizes))) continue;
+-
+-      // Confirma a viabilidade usando o mesmo algoritmo de alocação que será
+-      // usado na simulação real. Não basta somar capacidades teoricamente.
+-      const applied = applyChange(
+-        { lessons, newShifts: [] },
+-        { kind: 'splitShift', shiftId, parts, professorForNewParts: 'none', autoRooms: true },
+-        rooms,
+-      );
+-      const newShiftIds = new Set(applied.state.newShifts.map((shift) => shift.id));
+-      const splitLessons = applied.state.lessons.filter((lesson) => newShiftIds.has(lesson.shiftId));
+-      const allRoomsAssigned = splitLessons.length === shiftLessons.length * parts
+-        && splitLessons.every((lesson) => !lesson.needsRoom || lesson.roomId !== null);
+-      if (!allRoomsAssigned) continue;
+-
++      // Cada sessão precisa de uma sala distinta e compatível para cada parte.
++      // Como as sessões do turno não se sobrepõem, esta validação é suficiente
++      // para garantir a disponibilidade ao longo de todo o turno.
++      if (!availability.every(({ rooms: available }) => assignRooms(available, sizes) !== null)) continue;
+       selectedParts = parts;
+-      selectedState = applied.state;
+       selectedSizes = sizes;
+       break;
+     }
+-
+-    if (!selectedParts || !selectedState) continue;
+-
+-    const newShiftIds = new Set(selectedState.newShifts.map((shift) => shift.id));
+-    const splitLessons = selectedState.lessons
+-      .filter((lesson) => newShiftIds.has(lesson.shiftId))
+-      .sort((a, b) => a.start - b.start || a.shiftName.localeCompare(b.shiftName));
+-    const firstSlot = splitLessons[0];
+-    const exampleRooms = splitLessons
+-      .filter((lesson) => lesson.dayKey === firstSlot.dayKey && lesson.start === firstSlot.start && lesson.end === firstSlot.end)
+-      .map((lesson) => ({
+-        shiftName: lesson.shiftName,
+-        enrolled: lesson.enrolled,
+-        roomName: lesson.roomName ?? 'Sala por atribuir',
+-        roomCapacity: lesson.roomCapacity,
+-      }));
++    if (!selectedParts) continue;
++
++    const firstSlot = [...shiftLessons].sort((a, b) => a.start - b.start)[0];
++    const firstSlotAvailability = availability.find(({ lesson }) => lesson.id === firstSlot.id)?.rooms ?? [];
++    const exampleAssignment = assignRooms(firstSlotAvailability, selectedSizes) ?? [];
++    const exampleRooms = exampleAssignment.map((room, index) => ({
++      shiftName: `${first.shiftName}-${String.fromCharCode(65 + index)}`,
++      enrolled: [...selectedSizes].sort((a, b) => b - a)[index],
++      roomName: room.name,
++      roomCapacity: room.capacity,
++    }));
+ 
+     recommendations.push({
+       shiftId,
+@@ -168,7 +178,7 @@ export function findSplitRecommendations(
+       enrolled: first.enrolled,
+       requestedFeature: first.requestedFeature,
+       lessonCount: shiftLessons.length,
+-      sessionsWithoutSingleRoom,
++      sessionsWithoutSingleRoom: sessionsWithoutSingleRoom.length,
+       smallestAvailableCapacity,
+       largestAvailableCapacity,
+       parts: selectedParts,

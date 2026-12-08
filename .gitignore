@@ -54,3 +54,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+
+# Ficheiros auxiliares gerados por ferramentas de desenvolvimento
+/AGENTS.md
+/.agents/
+/.claude/
+/.cursor/
+/.devin/

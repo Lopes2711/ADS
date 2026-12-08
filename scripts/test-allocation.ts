@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { defaultRuleConfigs } from '../src/lib/timetable/engine';
 import { suggestRooms } from '../src/lib/timetable/roomAllocation';
 import { simulateChanges } from '../src/lib/timetable/scenario';
+import { findSplitRecommendations } from '../src/lib/timetable/splitRecommendations';
 import type { LessonRecord, RoomRecord } from '../src/lib/timetable/types';
 
-const H = 3_600_000, base = 1_700_000_000_000;
+const H = 3_600_000, base = new Date(2026, 11, 8, 8).getTime();
 let n = 0;
 const lesson = (o: Partial<LessonRecord> & { startH?: number; endH?: number } = {}): LessonRecord => {
   const { startH = 0, endH = 2, ...rest } = o;
@@ -58,6 +59,41 @@ test('desdobrar turno sobrelotado resolve capacidade e mostra o impacto', () => 
   assert.ok(r.impacts[0].penaltyDelta < 0);
   assert.equal(r.final.newShifts.length, 2);
 });
+test('ao desdobrar com alocação automática, a primeira parte também muda de sala se necessário', () => {
+  const ls = [lesson({ enrolled: 80, roomId: 'Pequena', roomName: 'Pequena', roomCapacity: 25 })];
+  const r = simulateChanges(ls, [{ kind: 'splitShift', shiftId: 'S1', parts: 2, professorForNewParts: 'none', autoRooms: true }], defaultRuleConfigs(), rooms);
+  assert.equal(r.final.lessons.length, 2);
+  assert.ok(r.final.lessons.every((l) => l.roomId !== null && (l.roomCapacity ?? 0) >= l.enrolled));
+  assert.ok(r.final.lessons.every((l) => l.roomId !== 'Pequena'));
+});
+test('recomenda desdobramento apenas quando não existe uma sala única, mas há salas para todas as partes', () => {
+  const ls = [lesson({ shiftId: 'OVER', enrolled: 80, roomId: 'Pequena', roomName: 'Pequena', roomCapacity: 25 })];
+  const suitableRooms = [room('Pequena', 25), room('Media', 40), room('Grande', 45)];
+  const [recommendation] = findSplitRecommendations(ls, suitableRooms);
+  assert.equal(recommendation.shiftId, 'OVER');
+  assert.equal(recommendation.parts, 2);
+  assert.deepEqual(recommendation.partSizes, [40, 40]);
+  assert.equal(recommendation.exampleRooms.length, 2);
+  assert.equal(recommendation.smallestAvailableCapacity, 45);
+  assert.equal(recommendation.largestAvailableCapacity, 45);
+});
+test('não recomenda desdobramento quando uma sala única pode receber o turno', () => {
+  const ls = [lesson({ shiftId: 'OK', enrolled: 80 })];
+  assert.equal(findSplitRecommendations(ls, [room('Grande', 100)]).length, 0);
+});
+test('não recomenda desdobramento quando não existem salas suficientes para as partes', () => {
+  const ls = [lesson({ shiftId: 'NO', enrolled: 80 })];
+  assert.equal(findSplitRecommendations(ls, [room('Media', 40)]).length, 0);
+});
+
+test('não recomenda desdobramento quando as sessões do próprio turno se sobrepõem', () => {
+  const ls = [
+    lesson({ shiftId: 'OVERLAP', enrolled: 80, startH: 0, endH: 2 }),
+    lesson({ shiftId: 'OVERLAP', enrolled: 80, startH: 1, endH: 3 }),
+  ];
+  assert.equal(findSplitRecommendations(ls, [room('Media', 40), room('Grande', 45)]).length, 0);
+});
+
 test('desdobrar com o mesmo docente em paralelo introduz sobreposição de docente', () => {
   const ls = [lesson({ enrolled: 50, roomId: 'Grande', roomName: 'Grande', roomCapacity: 100, professorId: 'P', professorName: 'Prof' })];
   const r = simulateChanges(ls, [{ kind: 'splitShift', shiftId: 'S1', professorForNewParts: 'same', autoRooms: true }], defaultRuleConfigs(), rooms);

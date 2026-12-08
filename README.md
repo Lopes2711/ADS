@@ -1,116 +1,80 @@
-# ADS — Gestão de Horários do ISCTE
+# Gestão de Horários — ISCTE
 
-Aplicação web para a UC **Arquitetura e Desenho de Software** (Projeto 1). Implementa os pontos **2**, **4** e **8** do enunciado:
+Aplicação web para consultar e apoiar a gestão de horários académicos. Permite importar horários e salas, identificar conflitos e situações a rever, sugerir salas adequadas e experimentar alterações sem modificar o horário principal.
 
-| Ponto | O que faz | Onde |
-|---|---|---|
-| **2** | Transforma os CSV num modelo relacional (SQLite), valida o horário contra regras configuráveis e mostra as violações | `/importar`, `/regras`, `/horarios` |
-| **4** | Sugere salas para as aulas, segundo inscritos, característica pedida e disponibilidade | `/alocacao` |
-| **8** | Simula mudanças ad hoc (desdobrar turno, trocar docente), mostra o impacto de cada uma e guarda-as como cenário | `/mudancas` |
+## O que a aplicação permite
 
-**Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Prisma 5 + SQLite, Server Actions.
+- **Importar dados:** carregar o ficheiro de horários e o catálogo de salas, ou utilizar os ficheiros de exemplo incluídos no projeto.
+- **Consultar horários:** ver aulas, turnos, unidades curriculares, docentes e salas, com indicação das situações detetadas.
+- **Verificar regras:** consultar os alertas do horário, ativar ou desativar regras e ajustar limites disponíveis.
+- **Sugerir salas:** encontrar salas com capacidade, características e disponibilidade adequadas às aulas.
+- **Experimentar alterações:** simular o desdobramento de turnos ou a mudança de docente, comparar o impacto e guardar o resultado como um cenário separado.
 
----
+## Executar o projeto
 
-## Arranque rápido
+**Requisitos:** Node.js 20 ou superior e npm.
 
-**Pré-requisitos:** Node.js 20 ou superior, npm e Git.
+1. Instalar as dependências:
 
-```bash
-git clone https://github.com/Lopes2711/ADS.git
-cd ADS
-npm install
-cp .env.example .env     # DATABASE_URL="file:./dev.db"
-npm run setup            # cria a base de dados e importa os CSV da pasta data/
-npm run dev              # http://localhost:3000
-```
+   ```bash
+   npm install
+   ```
 
-Os ficheiros de exemplo estão em **`data/`** (`HorarioDeExemplo.csv` e `ClassroomsCatalog.csv`). `npm run setup` aplica as migrações e importa-os, avaliando logo as regras. Também podes importar na aplicação, em **/importar**: com o botão dos ficheiros de exemplo ou carregando outros CSV com o mesmo formato. A importação **substitui** UCs, turnos, salas, aulas e horários existentes, e mantém as regras e os utilizadores.
+2. Criar o ficheiro `.env` a partir de `.env.example` e confirmar a configuração da base de dados.
 
-Só queres ver a aplicação com poucos dados? `npm run seed` cria um conjunto de demonstração pequeno, com docentes.
+3. Preparar a aplicação e importar os dados de exemplo:
 
-## Scripts
+   ```bash
+   npm run setup
+   ```
+
+4. Iniciar a aplicação:
+
+   ```bash
+   npm run dev
+   ```
+
+A aplicação fica disponível em `http://localhost:3000`.
+
+## Páginas
+
+| Página | Para que serve |
+|---|---|
+| Início | Resumo do horário e alertas recentes |
+| Horários | Consulta e filtragem das aulas |
+| Regras e alertas | Gestão das regras e consulta das situações detetadas |
+| Salas | Análise das salas e geração de sugestões |
+| Alterações | Simulação de alterações e gestão de cenários |
+| Importar dados | Importação de horários e catálogo de salas |
+
+## Dados de exemplo
+
+Os ficheiros de exemplo estão na pasta `data/`:
+
+- `HorarioDeExemplo.csv` — informação das aulas, turnos e unidades curriculares;
+- `ClassroomsCatalog.csv` — salas, capacidades e características.
+
+A importação de novos ficheiros substitui os dados do horário e do catálogo atualmente carregados, bem como os cenários guardados. As regras configuradas são mantidas.
+
+## Organização do projeto
+
+- `src/app/` — páginas e ações da aplicação;
+- `src/components/` — componentes da interface;
+- `src/lib/importer/` — leitura, transformação e gravação dos ficheiros CSV;
+- `src/lib/timetable/` — regras de validação, avaliação, sugestão de salas e simulação;
+- `prisma/` — modelo de dados e migrações da base de dados;
+- `data/` — ficheiros de exemplo;
+- `scripts/` — importação, validação e testes.
+
+## Comandos úteis
 
 | Comando | Descrição |
 |---|---|
-| `npm run dev` | Servidor de desenvolvimento |
-| `npm run build` / `npm run start` | Build e execução de produção |
-| `npm run lint` | ESLint |
-| `npm run setup` | Aplica as migrações e importa `data/` |
-| `npm run import:csv [-- <horario.csv> <salas.csv>]` | Importa os CSV (por omissão, `data/`) |
-| `npm run seed` | Dados de demonstração pequenos |
-| `npm run verify:data [-- <horario.csv> <salas.csv>]` | Valida importação, regras, salas e simulação **sem base de dados** |
-| `npm test` | Todos os testes do núcleo (`test:rules` e `test:scenarios`) |
-| `npm run typecheck` | Verificação de tipos (TypeScript) |
-| `npx prisma studio` | Interface gráfica da base de dados |
-| `npx prisma migrate dev` | Aplica migrações pendentes |
-
-## Arquitetura
-
-O núcleo é feito de **funções puras**, sem acesso à base de dados. Recebem listas de aulas em memória (`LessonRecord[]`) e devolvem resultados. Por isso são rápidas (26 mil aulas em ~0,1 s), fáceis de testar, e a base de dados fica só para persistência.
-
-```
-src/lib/
-├── csv.ts                    parser CSV (BOM, CRLF, aspas)
-├── importer/
-│   ├── normalize.ts          CSV → modelo (pura)
-│   └── persist.ts            grava o modelo na BD (Prisma)
-├── timetable/                ← núcleo, sem Prisma
-│   ├── types.ts              LessonRecord, RuleDefinition, relatórios
-│   ├── rules.ts              REGISTO DE REGRAS
-│   ├── engine.ts             avaliação de um horário
-│   ├── overlaps.ts           deteção de sobreposições em O(n log n)
-│   ├── roomAllocation.ts     sugestão de salas (ponto 4)
-│   └── scenario.ts           mudanças ad hoc e impacto (ponto 8)
-├── ruleEngine.ts             liga o motor à BD (carrega aulas, grava violações)
-└── scheduleData.ts           horário principal e salas
-src/app/actions.ts            Server Actions (importar, editar regras, sugerir salas, simular, guardar cenário)
-data/                         CSV de exemplo (horário e catálogo de salas)
-scripts/                      importação, validação sem BD e testes
-```
-
-### Ponto 2 — Regras evolutivas
-
-As regras vivem no registo `src/lib/timetable/rules.ts`. **Para acrescentar uma regra, acrescenta um objeto à lista `RULES`.** Na primeira avaliação a regra é criada na tabela `Rule`, onde fica editável, sem mexer no código, na página **/regras**:
-
-- `isActive` — ativar ou desativar;
-- `severity` — `ERRO` ou `AVISO`;
-- `weight` — peso na penalização do horário (menor penalização = melhor horário);
-- `parameters` — JSON (por exemplo `{"maxDurationMinutes": 180, "maxGapMinutes": 0}`).
-
-| Código | Regra | Severidade |
-|---|---|---|
-| `MAX_3H_CONSECUTIVAS` | Aulas seguidas da mesma UC e turma, no mesmo dia, com duração total acima do limite (3 h) | Erro |
-| `PROFESSOR_OVERLAP` | Docente com duas aulas em simultâneo | Erro |
-| `SHIFT_OVERLAP` | Turno com aulas sobrepostas | Erro |
-| `ROOM_OVERLAP` | Sala atribuída a duas aulas em simultâneo | Erro |
-| `ROOM_CAPACITY` | Lotação da sala inferior aos inscritos | Erro |
-| `TURMA_OVERLAP` | Aulas de turnos diferentes da mesma turma em simultâneo | Aviso |
-| `ROOM_TYPE` | Sala sem a característica pedida pela aula | Aviso |
-| `MISSING_ROOM` | Aula que precisa de sala e não a tem | Aviso |
-
-### Ponto 4 — Sugestão de salas
-
-Restrições obrigatórias: lotação ≥ inscritos, sala com a característica pedida e sala livre no intervalo da aula. Critérios de qualidade, com pesos configuráveis em `DEFAULT_WEIGHTS` (podem ser calibrados com AHP): menor desperdício de lugares, evitar salas com muitas características e manter a mesma sala para o mesmo turno.
-
-O algoritmo é uma heurística gananciosa que trata primeiro as aulas com menos salas possíveis. Há dois modos: só aulas **sem sala**, ou **re-planear** todas.
-
-### Ponto 8 — Mudanças ad hoc e cenários
-
-As mudanças são aplicadas **em memória** a uma cópia do horário. Depois de cada mudança o horário é reavaliado, e o impacto é a diferença de violações face ao estado anterior (por regra, introduzidas e resolvidas, e variação da penalização). O horário principal só muda se o utilizador **guardar como cenário**, que cria um novo `Schedule` com as aulas e os turnos resultantes (desdobramentos criam turnos filhos com `parentShiftId`).
-
-## Modelo de dados (Prisma)
-
-`Schedule` → `Lesson` → `Shift` → `Course`; `Lesson` → `Room` ↔ `RoomFeature`; `Lesson` → `Professor`; `Rule` e `Violation` (por `scheduleId`). O `Shift` guarda `enrolledStudents`, `roomTypeReq`, `needsRoom`, `classGroup` (turma) e `parentShiftId` (desdobramentos).
-
-## Notas sobre os dados de exemplo
-
-- Os CSV estão em `data/` (formato: separador `;`, UTF-8).
-- O CSV do horário **não tem docentes**; as regras de docente só atuam depois de atribuir docentes (pontos de mudança ad hoc).
-- A lotação do CSV do horário difere da capacidade do catálogo em cerca de metade das linhas; a aplicação usa a capacidade do **catálogo**.
-- Linhas sem data são ignoradas, e salas que só aparecem no horário (por exemplo `0S08`) são criadas a partir dele.
-- Quando as aulas de um turno pedem características diferentes, guarda-se a mais frequente.
-
-## Trabalho em equipa
-
-Usamos o Trello para gerir tarefas. Cada alteração deve ir numa **branch** própria (`feat/...`) e ser integrada por pull request.
+| `npm run dev` | Iniciar em modo de desenvolvimento |
+| `npm run build` | Preparar a versão de produção |
+| `npm run start` | Executar a versão de produção |
+| `npm run lint` | Verificar o código |
+| `npm run typecheck` | Verificar os tipos TypeScript |
+| `npm test` | Executar os testes automatizados |
+| `npm run verify:data` | Validar os ficheiros de exemplo |
+| `npm run import:csv` | Importar os ficheiros da pasta `data/` |
