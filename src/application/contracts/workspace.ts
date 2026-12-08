@@ -12,6 +12,7 @@ export type Query = {
   new?: string;
   impact?: string;
   audit?: string;
+  findingPage?: string;
   roomPage?: string;
   unresolved?: string;
 };
