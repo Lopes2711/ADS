@@ -1,6 +1,6 @@
 import { prisma } from './client.ts';
 import { include, snapshot } from './schedule-commands.ts';
-import { evaluate, parseAcademicCalendar, searchFold } from '../../../domain/scheduling/engine.ts';
+import { evaluate, parseAcademicCalendar, searchFold, type LessonData } from '../../../domain/scheduling/engine.ts';
 import type { Prisma } from '@prisma/client';
 import { PAGE_SIZE, type Mode, type Query, type ScheduleComparisonView } from '../../../application/contracts/workspace.ts';
 
@@ -95,7 +95,7 @@ export async function view(mode: Mode, query: Query) {
         take: PAGE_SIZE
     }) : [];
 
-    let neighbors = [];
+    let neighbors: LessonData[] = [];
     if (selected && mode === 'alocacao') {
         const dayStart = new Date(selected.startTime.toISOString().slice(0, 10) + 'T00:00:00Z');
         neighbors = await prisma.lesson.findMany({
