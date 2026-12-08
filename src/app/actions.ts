@@ -9,6 +9,7 @@ export async function changeAction(form: FormData) {
   const scheduleId = String(form.get('schedule') ?? '');
   const lessonId = String(form.get('lesson') ?? '');
   const kind = String(form.get('kind') ?? '');
+  const destination = kind === 'Sala' ? '/alocacao' : '/simulacoes';
   let id: string;
 
   try {
@@ -30,10 +31,10 @@ export async function changeAction(form: FormData) {
     const message = error instanceof Error && !error.message.includes('Invalid') && error.message.length < 180
       ? error.message
       : 'A alteração não pôde ser concluída. Consulte o terminal.';
-    redirect('/simulacoes?' + new URLSearchParams({ schedule: scheduleId, lesson: lessonId, error: message }));
+    redirect(destination + '?' + new URLSearchParams({ schedule: scheduleId, lesson: lessonId, error: message }));
   }
 
-  redirect('/simulacoes?schedule=' + id + '&impact=1');
+  redirect(destination + '?schedule=' + id);
 }
 
 export async function ruleAction(form: FormData) {
