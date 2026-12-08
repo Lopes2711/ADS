@@ -1,23 +1,8 @@
-import { redirect } from 'next/navigation';
-import { prisma } from './prisma';
-import { include, snapshot } from './project';
-import { evaluate, parseAcademicCalendar, searchFold, type LessonData } from './domain';
+import { prisma } from './client.ts';
+import { include, snapshot } from './schedule-commands.ts';
+import { evaluate, parseAcademicCalendar, searchFold, type LessonData } from '../../../domain/scheduling/engine.ts';
 import type { Prisma } from '@prisma/client';
-export const PAGE_SIZE = 10;
-export type Query = {
-    schedule?: string;
-    q?: string;
-    day?: string;
-    page?: string;
-    lesson?: string;
-    error?: string;
-    new?: string;
-    impact?: string;
-    audit?: string;
-    roomPage?: string;
-    unresolved?: string;
-};
-export type Mode = 'home' | 'horarios' | 'regras' | 'alocacao' | 'mudancas' | 'importar';
+import { PAGE_SIZE, type Mode, type Query } from '../../../application/contracts/workspace.ts';
 const cache = new Map<string, Promise<ReturnType<typeof evaluate>>>();
 export async function audit(id: string, rules: Awaited<ReturnType<typeof prisma.rule.findMany>>) {
     const config = await prisma.schedule.findUnique({ where: { id }, select: { calendarJson: true } });
@@ -38,9 +23,6 @@ export async function view(mode: Mode, query: Query) {
         select: { id: true, name: true, isMain: true, parentId: true },
         orderBy: { createdAt: 'asc' }
     });
-    // A fresh installation starts with the import form, not a fictional schedule.
-    if (schedules.length === 0 && mode !== 'importar')
-        redirect('/importar');
     const current = schedules.find(s => s.id === query.schedule) ?? schedules[0];
     const sid = current?.id ?? '';
     const calendarRecord = current ? await prisma.schedule.findUnique({ where: { id: sid }, select: { calendarJson: true } }) : null;

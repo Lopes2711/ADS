@@ -15,10 +15,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run test:sqlite
       - run: npm run audit
       - run: npm run setup:db
       - run: npm run test:install
       - run: npm run setup:data -- --calendar tests/source-calendar.example.json
+      - run: npm run benchmark:changes
       - run: npm run build

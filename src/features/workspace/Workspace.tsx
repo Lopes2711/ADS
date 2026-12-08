@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import Form from 'next/form';
-import { view, PAGE_SIZE, type Query, type Mode } from '@/lib/view';
-import { suggestions, enrolled, noRoom, obsoleteRule, type evaluate } from '@/lib/domain';
+import { redirect } from 'next/navigation';
+import { PAGE_SIZE, type Query, type Mode } from '@/application/contracts/workspace';
+import { adsService } from '@/infrastructure/composition';
+import { suggestions, enrolled, noRoom, obsoleteRule, type evaluate } from '@/domain/scheduling';
 import { changeAction, ruleAction } from '@/app/actions';
-import { GenerateForm, PendingButton, SplitForm, ConfigureCalendarForm, ImportCalendarForm } from './Pending';
-import report from '../../docs/import-report.json';
-import catalog from '../../data/calendar-targets.json';
+import { GenerateForm, PendingButton, SplitForm, ConfigureCalendarForm, ImportCalendarForm } from './components/Pending';
+import report from '../../../docs/import-report.json';
+import catalog from '../../../data/calendar-targets.json';
 const labels: Record<string, string> = {
     MAX_3H_CONSECUTIVAS: 'Duração consecutiva',
     SHIFT_OVERLAP: 'Conflitos de turnos',
@@ -24,7 +26,8 @@ export async function Workspace({ mode, query }: {
     mode: Mode;
     query: Query;
 }) {
-    const { calendar, schedule, schedules, sid, count, total, page, lessons, rules, rooms, selected, history, roomCount, neighbors, evaluation, range } = await view(mode, query);
+    const { calendar, schedule, schedules, sid, count, total, page, lessons, rules, rooms, selected, history, roomCount, neighbors, evaluation, range } = await adsService.workspace(mode, query);
+    if (!schedule && mode !== 'importar') redirect('/importar');
     const base = `/${mode === 'home' ? '' : mode === 'mudancas' ? 'simulacoes' : mode}`;
     const href = (extra: Query) => {
         const p = new URLSearchParams();
@@ -254,11 +257,12 @@ export async function Workspace({ mode, query }: {
         {history && <section className="panel">
             <h2>Impacto · {history.kind}</h2>
             {(() => {
-                const generation = JSON.parse(history.detail).generation as {
-                    total: number;
-                    unresolved: number;
-                    changed: number;
-                } | undefined;
+                const detail = JSON.parse(history.detail) as {
+                    generation?: { total: number; unresolved: number; changed: number };
+                    analysisScope?: string;
+                    affectedDays?: string[];
+                };
+                const generation = detail.generation;
                 const before = JSON.parse(history.beforeJson) as ReturnType<typeof evaluate>, after = JSON.parse(history.afterJson) as ReturnType<typeof evaluate>;
                 const key = (f: typeof after.findings[number]) => [f.code, ...[f.lessonId, f.relatedLessonId ?? ''].sort()].join('|');
                 before.findings = before.findings.filter(f => !obsoleteRule(f.code));
@@ -267,7 +271,7 @@ export async function Workspace({ mode, query }: {
                 const old = new Set(before.findings.map(key)), now = new Set(after.findings.map(key));
                 return <>
                     <div className="grid">
-                        {(generation ? [['Aulas', generation.total], ['Com proposta', generation.changed], ['Sem solução', generation.unresolved]] : [['Aulas', after.total], ['Novas incidências', after.findings.filter(f => !old.has(key(f))).length], ['Resolvidas', before.findings.filter(f => !now.has(key(f))).length]]).map(([k, v]) => <div className="stat" key={k}>
+                        {(generation ? [['Aulas', generation.total], ['Com proposta', generation.changed], ['Sem solução', generation.unresolved]] : [['Ocorrências nas datas', after.total], ['Novas incidências', after.findings.filter(f => !old.has(key(f))).length], ['Resolvidas', before.findings.filter(f => !now.has(key(f))).length]]).map(([k, v]) => <div className="stat" key={k}>
                             <small>
                                 {k}
                             </small>
@@ -276,6 +280,9 @@ export async function Workspace({ mode, query }: {
                             </strong>
                         </div>)}
                     </div>
+                    {!generation && detail.analysisScope === 'datas-afetadas' && <p className="muted">
+                        Comparação recalculada apenas para as datas afetadas ({(detail.affectedDays ?? []).join(', ')}). As aulas dessas datas são avaliadas em conjunto, incluindo conflitos com outras UCs e turnos.
+                    </p>}
                     <table>
                         <thead>
                             <tr>

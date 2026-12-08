@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { PrismaClient } from '@prisma/client';
-import { importPrepared } from './import-prepared.mjs';
+import { importPrepared } from '../src/infrastructure/persistence/prisma/import-prepared.mjs';
 
 const prisma = fileURLToPath(new URL('../node_modules/prisma/build/index.js', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'ads-first-install-'));

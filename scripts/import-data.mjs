@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
-import { importPrepared } from './import-prepared.mjs';
+import { importPrepared } from '../src/infrastructure/persistence/prisma/import-prepared.mjs';
 const p = new PrismaClient();
 const data = JSON.parse(readFileSync(new URL('../data/prepared.json', import.meta.url), 'utf8'));
 try {

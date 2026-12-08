@@ -2,7 +2,7 @@
 
 ## Atualizar uma instalação existente
 
-Aplicar `ADS_Semestres_Refactor.patch` sobre `ADS_Calendario_Academico`. Parar o servidor. Executar `npm run upgrade:db` (Python 3 e dependências npm instaladas); o comando cria uma cópia de segurança `prisma/dev.db.backup-*`, conserva os horários e converte a coluna de semestre para `firstSemester` (0/1). A migração reclassifica horários importados que já têm calendário segundo a coluna Dia; versões derivadas mantêm a classificação guardada, convertida de 2 para 0. Também elimina regras e violações antigas de docentes e limpa o histórico de avaliações. Não reimportar a base.
+Parar o servidor e executar `npm run upgrade:db` (Python 3 e dependências npm instaladas). O comando aplica as migrações pendentes, cria uma cópia de segurança quando necessário e conserva os horários existentes. Não executar `prisma migrate reset` nem reimportar uma base que já contém horários.
 
 Abrir a página **Dados**, selecionar o horário de referência, preencher as quatro datas reais e guardar. Um horário anterior ao patch não tem datas de semestre inventadas. A aplicação só gera novas versões ou efetua alterações ad hoc depois desta definição.
 
@@ -58,4 +58,4 @@ classDiagram
 
 `npm test` executa os testes unitários; `npm run test:sqlite` verifica as migrações e a conservação dos dados; `npm run benchmark:academic` executa a geração integral num cenário ilustrativo com os CSV fornecidos. Consultar `test-results.txt`, `generation-2026.json` e `generation-2027.json`.
 
-O registo npm estava inacessível (EAI_AGAIN) no ambiente de desenvolvimento, pelo que a compilação Next.js e os testes no navegador não foram executados. O calendário de feriados continua a ser calculado localmente; o comando de comparação externa com Google Calendar da versão anterior não foi validado.
+A validação automática do repositório é executada pela GitHub Actions e inclui TypeScript, ESLint, testes, migrações SQLite, preparação dos dados e build Next.js. O calendário de feriados continua a ser calculado localmente; o comando de comparação externa com Google Calendar é auxiliar e não é necessário para executar a aplicação.

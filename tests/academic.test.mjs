@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchFold, lessonSearchText, firstSemesterOn, validateAcademicCalendar, classifySemesters, teachingIdentity, academicIssue, assertAcademic, generateAcademicSchedule, calendarIssue, evaluate, validateBreakTargets } from '../src/lib/domain.ts';
+import { searchFold, lessonSearchText, firstSemesterOn, validateAcademicCalendar, classifySemesters, teachingIdentity, academicIssue, assertAcademic, generateAcademicSchedule, calendarIssue, evaluate, validateBreakTargets } from '../src/domain/scheduling/engine.ts';
 const source = { start1: '2022-09-01', end1: '2023-01-31', start2: '2023-02-01', end2: '2023-06-30', breaks: [] };
 const target = { start1: '2026-09-14', end1: '2026-12-19', start2: '2027-02-08', end2: '2027-06-05', breaks: [] };
 const room = { id: 'r', name: 'Auditório Á', capacity: 40, type: 'Normal', features: [{ name: 'Normal' }] };

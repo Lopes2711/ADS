@@ -13,10 +13,11 @@
     "prepare:data": "python scripts/prepare-data.py",
     "audit": "node --experimental-strip-types scripts/audit-data.mjs",
     "test:sqlite": "python scripts/check-sqlite.py",
-    "calendar:check": "node --experimental-strip-types scripts/check-google-calendar.mjs",
     "setup:db": "node scripts/setup-db.mjs",
     "benchmark:academic": "node --experimental-strip-types scripts/benchmark-academic.mjs",
-    "test:install": "node --experimental-strip-types scripts/check-first-install.mjs"
+    "test:install": "node --experimental-strip-types scripts/check-first-install.mjs",
+    "typecheck": "tsc --noEmit",
+    "benchmark:changes": "node --experimental-strip-types scripts/benchmark-changes.mjs"
   },
   "dependencies": {
     "next": "16.4.2",

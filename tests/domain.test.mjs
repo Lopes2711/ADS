@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, suggestions } from '../src/lib/domain.ts';
+import { evaluate, suggestions } from '../src/domain/scheduling/engine.ts';
 const p = (code, parameters = null) => ({ code, isActive: true, severity: 'ERRO', parameters });
 const room = { id: 'r', name: 'R', capacity: 40, type: 'Normal', features: [{ name: 'Normal' }] };
 const l = (id, start, end, extra = {}) => ({
@@ -56,7 +56,7 @@ test('cenários analisados isoladamente e ausência de mutação de entrada', ()
     assert.equal(b.shiftId, 'outro');
 });
 test('mover aula para sábado conserva duração e valida bloco', async () => {
-    const { moveOccurrence } = await import('../src/lib/domain.ts');
+    const { moveOccurrence } = await import('../src/domain/scheduling/engine.ts');
     const a = l('a', '09:00', '10:30');
     const m = moveOccurrence(a, '2022-10-08', '14:30');
     assert.equal(m.startTime.getUTCDay(), 6);
@@ -66,7 +66,7 @@ test('mover aula para sábado conserva duração e valida bloco', async () => {
     assert.throws(() => moveOccurrence(a, '2022-10-08', '23:30'));
 });
 test('desdobrar ocorrência no mesmo bloco ou outro dia conserva inscritos', async () => {
-    const { splitOccurrence } = await import('../src/lib/domain.ts');
+    const { splitOccurrence } = await import('../src/domain/scheduling/engine.ts');
     const a = l('a', '09:00', '10:30', { enrolled: 81 });
     const same = splitOccurrence(a, 40, '', '', true);
     assert.equal(same.first + same.second, 81);
@@ -76,7 +76,7 @@ test('desdobrar ocorrência no mesmo bloco ou outro dia conserva inscritos', asy
     assert.equal(a.enrolled, 81);
 });
 test('grupos irmãos não colidem; turma inteira continua a colidir', async () => {
-    const { partitionGroups } = await import('../src/lib/domain.ts');
+    const { partitionGroups } = await import('../src/domain/scheduling/engine.ts');
     const a = l('a', '09:00', '10:30', { shiftId: 'a', groups: partitionGroups('G1', 'split', 'a') });
     const b = l('b', '09:00', '10:30', { shiftId: 'b', groups: partitionGroups('G1', 'split', 'b') });
     const parent = l('c', '09:00', '10:30', { shiftId: 'c', groups: 'G1' });
@@ -84,13 +84,13 @@ test('grupos irmãos não colidem; turma inteira continua a colidir', async () =
     assert.equal(evaluate([a, b, parent], [p('GROUP_OVERLAP')]).findings.length, 2);
 });
 test('duração consecutiva inclui turma original e subgrupo', async () => {
-    const { partitionGroups } = await import('../src/lib/domain.ts');
+    const { partitionGroups } = await import('../src/domain/scheduling/engine.ts');
     const a = l('a', '08:00', '10:00', { groups: 'G1' });
     const b = l('b', '10:00', '12:00', { groups: partitionGroups('G1', 'split', 'a') });
     assert.equal(evaluate([a, b], [p('MAX_3H_CONSECUTIVAS')]).metrics[0].violations, 2);
 });
 test('feriados nacionais fixos, móveis e Santo António; sem Carnaval ou feriados regionais', async () => {
-    const { nationalAndLisbonHolidays } = await import('../src/lib/domain.ts');
+    const { nationalAndLisbonHolidays } = await import('../src/domain/scheduling/engine.ts');
     const h = nationalAndLisbonHolidays(2027);
     for (const d of ['01-01', '03-26', '03-28', '04-25', '05-01', '05-27', '06-10', '06-13', '08-15', '10-05', '11-01', '12-01', '12-08', '12-25'])
         assert.ok(h.has('2027-' + d), d);
@@ -99,7 +99,7 @@ test('feriados nacionais fixos, móveis e Santo António; sem Carnaval ou feriad
     assert.ok(!h.has('2027-06-24'));
 });
 test('alteração manual: feriado, domingo e sábado depois das 18:30 são bloqueados', async () => {
-    const { moveOccurrence } = await import('../src/lib/domain.ts');
+    const { moveOccurrence } = await import('../src/domain/scheduling/engine.ts');
     const a = l('a', '09:00', '10:30');
     for (const day of ['2027-03-26', '2027-05-27', '2026-06-13', '2026-12-13', '2026-12-08'])
         assert.throws(() => moveOccurrence(a, day, '14:00'));
@@ -107,7 +107,7 @@ test('alteração manual: feriado, domingo e sábado depois das 18:30 são bloqu
     assert.equal(moveOccurrence(a, '2026-12-12', '17:00').endTime.toISOString(), '2026-12-12T18:30:00.000Z');
 });
 test('desdobramento em feriado ou domingo é bloqueado', async () => {
-    const { splitOccurrence } = await import('../src/lib/domain.ts');
+    const { splitOccurrence } = await import('../src/domain/scheduling/engine.ts');
     assert.throws(() => splitOccurrence(l('a', '09:00', '10:30'), 15, '2026-12-25', '14:00', false));
     assert.throws(() => splitOccurrence(l('a', '09:00', '10:30'), 15, '2026-12-13', '14:00', false));
 });

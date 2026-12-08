@@ -18,7 +18,7 @@ O ponto de partida é o ZIP ADS-main fornecido pelo grupo. O projeto original j�
 | Testes | Node.js test runner; SQLite via Python | Testes automatizados sem dependências de teste adicionais |
 | Documentação | Mermaid UML, BPMN 2.0 XML, Markdown | Artefactos versionáveis e visualizáveis no GitHub ou modelador BPMN |
 
-A aplicação separa apresentação, serviços e persistência. `domain.ts` é uma biblioteca pura, `project.ts` coordena as operações de negócio, as Server Actions recebem formulários e o Prisma abstrai o acesso à BD. A configuração das regras é orientada a dados: código, ativação, gravidade e parâmetros. A implementação atual utiliza um conjunto explícito de regras num único módulo e não pretende ser um motor genérico de linguagens de regras. Novos tipos de regras exigem implementação e teste adicionais.
+A aplicação separa as regras puras do domínio em `src/domain/scheduling/engine.ts`, os casos de uso e contratos em `src/application/`, a interface por funcionalidade em `src/features/` e a persistência em `src/infrastructure/persistence/prisma/`. As Server Actions são apenas adaptadores de entrada; comunicam com `AdsService`, que depende de uma porta de repositório e não do Prisma. O ponto de composição escolhe o adaptador Prisma/SQLite. A configuração das regras é orientada a dados: código, ativação, gravidade e parâmetros. A implementação não pretende ser um motor genérico de linguagens de regras; novos tipos de regras exigem implementação e teste adicionais.
 
 A arquitetura de origem utilizava Tailwind; nesta entrega a interface utiliza CSS próprio para reduzir dependências de compilação CSS. As dependências originais permanecem no lockfile. A abordagem de alterações segue a ideia de Command (operação identificada e registada) e de snapshots (versões preservadas); não é uma implementação integral dos padrões GoF.
 
@@ -79,7 +79,7 @@ Ao confirmar uma sugestão, o backend verifica novamente a elegibilidade e cria 
 
 As operações disponíveis são a alteração do número de inscritos de uma ocorrência, alteração de data/hora, atribuição de sala, e desdobramento do turno.
 
-O utilizador escolhe a versão de origem e uma aula. O serviço lê e avalia a versão base, valida os parâmetros, cria a nova versão, copia as aulas, aplica a operação, reavalia todas as regras e regista os resultados numa única transação. Se uma etapa falhar, a transação não deve publicar alterações parciais. O horário original não muda. A cópia integral de cada versão é uma decisão simples e robusta para o volume histórico, embora utilize mais espaço que uma representação por diferenças.
+O utilizador escolhe a versão de origem e uma aula. O serviço valida os parâmetros, cria uma nova versão, copia as aulas e aplica a operação numa única transação. Se uma etapa falhar, a transação não publica alterações parciais. O horário original não muda. Para uma alteração ad hoc, as linhas inalteradas são copiadas diretamente no SQLite; em memória só são carregadas a aula selecionada e as aulas das datas de origem e destino. A avaliação é recalculada para todas as aulas dessas datas, permitindo detetar conflitos com outras UCs, turnos, turmas e salas sem voltar a analisar milhares de ocorrências não afetadas. A geração integral, por alterar o horário completo, continua a avaliar a versão completa. A cópia integral por versão é simples e rastreável, embora utilize mais espaço que uma representação por diferenças.
 
 No desdobramento de uma aula selecionada, o grupo A recebe n inscritos e o B recebe N−n. Ambos são positivos, conservando a inscrição total. A aula original é substituída, na nova versão, por duas ocorrências associadas a turnos filhos. O grupo B pode manter o mesmo bloco ou ser deslocado para outra data/hora, incluindo sábado. A duração é preservada; a grelha usa 30 minutos e o intervalo 08:00–22:30 observado nos CSV. É procurada uma sala elegível para B, mantendo a sala de A; se não existir, B fica sem sala. Os identificadores de subgrupos distinguem irmãos na deteção de conflitos, conservando a relação com as turmas originais. A ausência de estudantes individuais impede comprovar a repartição real dos alunos, pelo que as relações entre desdobramentos independentes são tratadas conservadoramente.
 
@@ -89,7 +89,7 @@ Para cada regra i, o indicador de afetação é V_i = 100 × aulas afetadas / au
 
 A auditoria executada sobre os dados preparados encontra 7 791 incidências na configuração inicial. Ver `audit-results.json` para os denominadores e taxas. Entre os resultados: 1 869 aulas afetadas pela regra de duração, 3 328 por capacidade insuficiente, 650 por requisitos de sala não satisfeitos, 1 013 sem sala atribuída confirmada e 1 152 afetadas por sobreposições de turma. As incidências não correspondem à soma de aulas afetadas, pois pares podem originar uma incidência com duas aulas e uma aula pode violar várias regras. Os resultados dependem dos mapeamentos e pressupostos acima e não constituem validação institucional dos horários do ISCTE.
 
-Foram executados testes unitários das regras, sugestões, alterações puras e casos sem informação, a auditoria real e um teste independente de migrações e integridade referencial SQLite. A validação integral com Next.js/Prisma fica pendente de acesso ao npm; não foi possível confirmar o build ou os fluxos web neste ambiente. Consultar `validacao.md`.
+A validação automatizada inclui testes unitários, testes de arquitetura, auditoria dos dados, migrações e integridade referencial SQLite, instalação de dados e build Next.js/Prisma através da GitHub Actions. A validação manual dos fluxos no navegador segue o plano em `validacao.md`.
 
 ## 7. Limitações e evolução
 
@@ -101,11 +101,11 @@ A entrega desenvolve o modelo relacional existente e três módulos complementar
 
 ## Revisão de âmbito
 
-A gestão de professores foi removida a pedido do grupo, incluindo entidades, regras e operações. O R8 permanece implementado para desdobramento, alteração de inscritos, horários e salas, com avaliação do impacto. A deteção de conflitos entre professores deixa de estar abrangida; caso o docente da disciplina a considere obrigatória, será necessário rever este âmbito. A geração de horários completos para o mesmo ou outro ano letivo encontra-se descrita em `revisao-ux.md`.
+A gestão de professores foi removida do âmbito, incluindo regras e operações. O R8 permanece implementado para desdobramento, alteração de inscritos, horários e salas, com avaliação do impacto. A deteção de conflitos entre professores não está abrangida. A geração de horários completos para o mesmo ou outro ano letivo está integrada no separador Horários.
 
 ## Revisão final – geração e desempenho
 
-A geração é iniciada no separador Horários e grava uma nova versão nomeada para o ano letivo solicitado. O calendário é transposto por semanas inteiras a partir da semana de 1 de setembro, preservando o dia da semana e a duração. São avaliadas todas as ocorrências do horário de origem; as que não têm nova solução mantêm os valores anteriores na data transposta e permanecem disponíveis para alterações posteriores. A geração não supõe feriados ou aulas adicionais nem garante um ótimo global.
+A geração é iniciada no separador Horários e grava uma nova versão nomeada para o ano letivo solicitado. O algoritmo ordena primeiro as aulas com menos salas elegíveis e maior número de inscritos, e procura blocos compatíveis por proximidade temporal, reservando salas, turnos e turmas em máscaras de ocupação diárias. São avaliadas todas as ocorrências do horário de origem; as que não têm nova solução são assinaladas para revisão. A geração não inventa aulas nem garante um ótimo global.
 
 A navegação foi reduzida a 10 aulas por página, com consultas específicas e auditoria sob pedido. A avaliação integral e a persistência são operações explícitas. A duplicação das linhas inalteradas em alterações ad hoc é executada por SQL em SQLite; os resultados de impacto guardam métricas e diferenças, em vez de repetir todas as incidências de ambas as versões. O modelo Prisma não sofreu novas alterações.
 

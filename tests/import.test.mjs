@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { importPrepared } from '../scripts/import-prepared.mjs';
+import { importPrepared } from '../src/infrastructure/persistence/prisma/import-prepared.mjs';
 
 test('importação: Dia igual ao limite vale 1; Dia posterior vale 0 e a UC mantém o turno', async () => {
     const calendar = {

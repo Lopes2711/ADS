@@ -4,8 +4,8 @@ import { useActionState, useState } from 'react';
 
 import { useFormStatus } from 'react-dom';
 import { generateAction, changeAction, configureCalendarAction, importAction } from '@/app/actions';
-import { CalendarFields } from './AcademicCalendar';
-import type { AcademicCalendar } from '@/lib/domain';
+import { CalendarFields } from '@/components/AcademicCalendar';
+import type { AcademicCalendar } from '@/domain/scheduling';
 export function PendingButton({ children, disabled = false }: {
     children: React.ReactNode;
     disabled?: boolean;

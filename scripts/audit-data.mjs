@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { evaluate } from '../src/lib/domain.ts';
+import { evaluate } from '../src/domain/scheduling/engine.ts';
 const d = JSON.parse(readFileSync(new URL('../data/prepared.json', import.meta.url), 'utf8'));
 const courses = new Map(d.courses.map(c => [c.id, c]));
 const shifts = new Map(d.shifts.map(s => [s.id, { ...s, roomTypeReq: null, course: courses.get(s.courseId) }]));

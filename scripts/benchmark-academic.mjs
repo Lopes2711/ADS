@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { classifySemesters, generateAcademicSchedule, calendarIssue, academicIssue, evaluate, teachingIdentity } from '../src/lib/domain.ts';
+import { classifySemesters, generateAcademicSchedule, calendarIssue, academicIssue, evaluate, teachingIdentity } from '../src/domain/scheduling/engine.ts';
 const d = JSON.parse(readFileSync(new URL('../data/prepared.json', import.meta.url), 'utf8'));
 const source = JSON.parse(readFileSync(new URL('../tests/source-calendar.example.json', import.meta.url), 'utf8'));
 const year = Number(process.argv[2] ?? 2026);

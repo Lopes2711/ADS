@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
-import type { AcademicBreak, AcademicCalendar } from '@/lib/domain';
+import type { AcademicBreak, AcademicCalendar } from '@/domain/scheduling';
 const empty: AcademicCalendar = { start1: '', end1: '', start2: '', end2: '', breaks: [] };
 function TargetInput({ schedule, scope, value, change }: {
     schedule: string;

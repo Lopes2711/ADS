@@ -1,5 +1,5 @@
-import { prisma } from './prisma';
-import { assertCalendar, evaluate, suggestions, splitOccurrence, moveOccurrence, generateAcademicSchedule, partitionGroups, parseAcademicCalendar, assertAcademic, lessonSearchText, obsoleteRule, type AcademicCalendar, type LessonData } from './domain';
+import { prisma } from './client.ts';
+import { assertCalendar, evaluate, suggestions, splitOccurrence, moveOccurrence, generateAcademicSchedule, partitionGroups, parseAcademicCalendar, assertAcademic, lessonSearchText, obsoleteRule, type AcademicCalendar, type LessonData } from '../../../domain/scheduling/engine.ts';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 export const include = { shift: { include: { course: true } }, room: { include: { features: true } } } as const;
@@ -19,36 +19,78 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
         if (kind === 'Geração' && !targetCalendar)
             throw Error('Defina o calendário do novo horário.');
         const nextCalendar = targetCalendar ?? calendar;
-        const original = await snapshot(scheduleId, t);
-        const chosen = kind === 'Geração' ? original[0] : original.find(l => l.id === lessonId);
+        const generationMode = kind === 'Geração';
+        const affectedDays = new Set<string>();
+        let original: LessonData[];
+        let chosen: LessonData | undefined;
+
+        if (generationMode) {
+            original = await snapshot(scheduleId, t);
+            chosen = original[0];
+        }
+        else {
+            chosen = await t.lesson.findFirst({
+                where: { id: lessonId, scheduleId },
+                include
+            }) ?? undefined;
+            if (!chosen)
+                throw Error('Aula não pertence ao cenário');
+
+            affectedDays.add(chosen.startTime.toISOString().slice(0, 10));
+            if (kind === 'Horário' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value))
+                affectedDays.add(value);
+            if (kind === 'Desdobramento') {
+                const options = JSON.parse(extra) as { day: string; same: boolean };
+                if (!options.same && /^\\d{4}-\\d{2}-\\d{2}$/.test(options.day))
+                    affectedDays.add(options.day);
+            }
+
+            const dayRanges = [...affectedDays].map(day => {
+                const start = new Date(day + 'T00:00:00.000Z');
+                return { startTime: { gte: start, lt: new Date(+start + 86400000) } };
+            });
+            original = await t.lesson.findMany({
+                where: { scheduleId, OR: dayRanges },
+                include
+            });
+            if (!original.some(lesson => lesson.id === chosen!.id))
+                original.unshift(chosen);
+        }
+
         if (!chosen)
-            throw Error('Aula não pertence ao cenário');
+            throw Error('O horário não contém aulas');
         const rules = (await t.rule.findMany()).filter(r => !obsoleteRule(r.code));
+        // Ad-hoc simulations only need the old and new dates. All timetable rules
+        // evaluated here are local to a date; a full-schedule audit is reserved
+        // for full schedule generation.
         const before = evaluate(original, rules, calendar);
         const sourceYear = Number(calendar.start1.slice(0, 4));
         if (kind === 'Geração' && !name?.trim())
             throw Error('Indique um nome para o horário');
         const scenario = await t.schedule.create({ data: { name: kind === 'Geração' ? `${name?.trim().slice(0, 100) || 'Horário'} · ${Number(value)}/${Number(value) + 1}` : `${base.name.slice(0, 80)} · ${kind} · ${new Date().toISOString().slice(0, 19)} · ${sourceYear}/${sourceYear + 1}`, parentId: base.id, calendarJson: JSON.stringify(nextCalendar) } });
-        const copies: Prisma.LessonCreateManyInput[] = original.map(l => ({
+        const makeCopy = (lesson: LessonData): Prisma.LessonCreateManyInput => ({
             id: randomUUID(),
-            sourceKey: l.sourceKey ?? l.id,
+            sourceKey: lesson.sourceKey ?? lesson.id,
             scheduleId: scenario.id,
-            date: l.date,
-            startTime: l.startTime,
-            endTime: l.endTime,
-            shiftId: l.shiftId,
-            roomId: l.roomId,
-            enrolled: l.enrolled,
-            requirement: l.requirement,
-            groups: l.groups,
-            sourceRoom: l.sourceRoom,
-            degreeSource: l.degreeSource,
-            firstSemester: l.firstSemester,
-            searchText: l.searchText,
-            generationUnresolved: l.generationUnresolved
-        }));
-        const index = original.findIndex(l => l.id === lessonId);
-        const copy = copies[index];
+            date: lesson.date instanceof Date ? lesson.date : typeof lesson.date === 'string' ? new Date(lesson.date) : new Date(lesson.startTime.getTime()),
+            startTime: lesson.startTime,
+            endTime: lesson.endTime,
+            shiftId: lesson.shiftId,
+            roomId: lesson.roomId,
+            enrolled: lesson.enrolled,
+            requirement: lesson.requirement,
+            groups: lesson.groups,
+            sourceRoom: lesson.sourceRoom,
+            degreeSource: lesson.degreeSource,
+            firstSemester: lesson.firstSemester,
+            searchText: lessonSearchText(lesson),
+            generationUnresolved: false
+        });
+        // Do not materialize 26k duplicate objects for a one-lesson edit.
+        // SQLite copies all unaffected rows directly; JavaScript only writes edits.
+        const copies: Prisma.LessonCreateManyInput[] = generationMode ? original.map(makeCopy) : [];
+        const copy = makeCopy(chosen);
+        const additionalCopies: Prisma.LessonCreateManyInput[] = [];
         let generation: {
             total: number;
             unresolved: number;
@@ -159,7 +201,7 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
             };
             const room = suggestions(secondLesson, catalog, [...original.filter(l => l.id !== chosen.id), firstLesson], calendar)[0];
             second.roomId = room?.id ?? null;
-            copies.push(second);
+            additionalCopies.push(second);
         }
         else
             throw Error('Operação desconhecida');
@@ -171,7 +213,7 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
             // Copy unchanged rows entirely inside SQLite. No per-row JS/ORM insertion for ad-hoc changes.
             // Stable sourceKey is used in the audit; new row IDs are deliberately distinct per version.
             await t.$executeRaw`INSERT INTO "Lesson" ("id","date","startTime","endTime","scheduleId","shiftId","roomId","sourceKey","sourceRoom","enrolled","requirement","groups","degreeSource","firstSemester","searchText","generationUnresolved") SELECT lower(hex(randomblob(16))),"date","startTime","endTime",${scenario.id},"shiftId","roomId",COALESCE("sourceKey","id"),"sourceRoom","enrolled","requirement","groups","degreeSource","firstSemester","searchText","generationUnresolved" FROM "Lesson" WHERE "scheduleId"=${base.id} AND "id"<>${chosen.id}`;
-            const edited = [copy, ...copies.slice(original.length)];
+            const edited = [copy, ...additionalCopies];
             for (const row of edited) {
                 const shift = await t.shift.findUniqueOrThrow({ where: { id: row.shiftId }, include: { course: true } });
                 const room = row.roomId ? await t.room.findUnique({ where: { id: row.roomId }, include: { features: true } }) : null;
@@ -188,8 +230,18 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
             }
             await t.lesson.createMany({ data: edited });
         }
-        // Evaluate the saved rows (including the actual IDs generated by SQLite).
-        const newer = await snapshot(scenario.id, t);
+        // Re-read only the affected dates for an ad-hoc simulation. The unchanged
+        // rows were copied in SQLite and do not need to be hydrated into Node.js.
+        const dayRanges = [...affectedDays].map(day => {
+            const start = new Date(day + 'T00:00:00.000Z');
+            return { startTime: { gte: start, lt: new Date(+start + 86400000) } };
+        });
+        const newer = generationMode
+            ? await snapshot(scenario.id, t)
+            : await t.lesson.findMany({
+                where: { scheduleId: scenario.id, OR: dayRanges },
+                include
+            });
         const after = evaluate(newer, rules, nextCalendar);
         const summary = (r: ReturnType<typeof evaluate>, ls: LessonData[]) => {
             const keys = new Map(ls.map(l => [l.id, l.sourceKey ?? l.id]));
@@ -204,7 +256,7 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
             data: {
                 scheduleId: scenario.id,
                 kind,
-                detail: JSON.stringify({ lesson: chosen.sourceKey ?? chosen.id, value, extra, generation, findingsMode: 'delta' }),
+                detail: JSON.stringify({ lesson: chosen.sourceKey ?? chosen.id, value, extra, generation, findingsMode: 'delta', analysisScope: generationMode ? 'horario-completo' : 'datas-afetadas', affectedDays: [...affectedDays] }),
                 beforeJson: JSON.stringify({ ...prev, findings: resolved }),
                 afterJson: JSON.stringify({ ...next, findings: introduced }),
                 policyJson: JSON.stringify(rules)

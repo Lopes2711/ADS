@@ -44,7 +44,7 @@ db.executescript(migrations[-1].read_text(encoding='utf-8'))
 assert db.execute('SELECT firstSemester FROM Lesson WHERE id=?', (source_id,)).fetchone()[0] == expected
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE firstSemester NOT IN (0,1) OR firstSemester IS NULL').fetchone()[0] == 0
 db.execute('INSERT INTO Schedule (id,name,isMain,parentId,updatedAt,calendarJson) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)',('variant','Alteração',0,'base',cal))
-query=(root/'src/lib/project.ts').read_text(encoding="utf-8").split('await t.$executeRaw',1)[1].split('`',1)[1].split('`',1)[0].replace('${scenario.id}','?').replace('${base.id}','?').replace('${chosen.id}','?')
+query=(root/'src/infrastructure/persistence/prisma/schedule-commands.ts').read_text(encoding="utf-8").split('await t.$executeRaw',1)[1].split('`',1)[1].split('`',1)[0].replace('${scenario.id}','?').replace('${base.id}','?').replace('${chosen.id}','?')
 db.execute(query,('variant','base',source_id))
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=?',('variant',)).fetchone()[0]==len(d['lessons'])-1
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=?',('base',)).fetchone()[0]==len(d['lessons'])

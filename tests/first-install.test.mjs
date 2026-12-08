@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { importPrepared } from '../scripts/import-prepared.mjs';
+import { importPrepared } from '../src/infrastructure/persistence/prisma/import-prepared.mjs';
 
 const calendar = { start1: '2022-09-01', end1: '2023-01-31', start2: '2023-02-01', end2: '2023-06-30', breaks: [] };
 const data = {

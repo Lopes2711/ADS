@@ -5,17 +5,18 @@
 - Testes unitários de duração consecutiva, mudança de limite, regras desligadas, gravidade, adjacência, conflito de turno, conflito de turmas, elegibilidade de sala, ausência de requisito, falta de informação, isolamento lógico e desdobramento.
 - Auditoria real da preparação dos dois CSV e cálculo das métricas do motor puro.
 - Aplicação das sete migrações SQL numa instância SQLite em memória, inserção dos 26 003 registos normalizados e 131 salas, verificação de chaves estrangeiras.
-- Verificação de sintaxe TS/TSX através do transpileModule do TypeScript global. Não substitui a verificação integral de tipos com as dependências instaladas.
+- Verificação de arquitetura: domínio e aplicação sem dependências Prisma/Next; interface sem acesso direto ao Prisma; infraestrutura sem dependência do framework web.
+- Benchmark de integração no SQLite, medindo a consulta da página de alterações e uma alteração real sobre 26 003 aulas; a simulação é removida no fim e os resultados são impressos na CI.
 
 ## Matriz de rastreabilidade
 
 | Requisito | Artefacto | Evidência disponível | Validação de integração necessária |
 |---|---|---|---|
 | R2, transformação | prepare-data.py, import-data.mjs, schema.prisma | Relatório e teste SQLite | Importação Prisma e contagens na interface |
-| R2, consulta/atualização | Workspace, project.ts, actions.ts | Código e diagramas | Pesquisa, paginação, alteração e persistência |
-| R2, regras e evolução | domain.ts, Rule, página Regras | Testes unitários e auditoria real | Configurar 180→240 min e consultar a versão |
-| R4, capacidade/tipo/disponibilidade | suggestions, página Salas | Testes unitários | Selecionar aula, validar ranking e confirmar sala |
-| R8, desdobramento | splitOccurrence, change, ScheduleChange | Testes de plano puro e preservação de inscritos | Transação Prisma e cópia da versão com alteração da ocorrência selecionada |
+| R2, consulta/atualização | src/features/workspace/Workspace.tsx, src/infrastructure/persistence/prisma/schedule-commands.ts, src/app/actions.ts | Código e diagramas | Pesquisa, paginação, alteração e persistência |
+| R2, regras e evolução | src/domain/scheduling/engine.ts, Rule, página Regras | Testes unitários e auditoria real | Configurar 180→240 min e consultar a versão |
+| R4, capacidade/tipo/disponibilidade | src/domain/scheduling/engine.ts, página Alocação de salas | Testes unitários | Selecionar aula, validar ranking e confirmar sala |
+| R8, desdobramento | splitOccurrence, src/infrastructure/persistence/prisma/schedule-commands.ts, ScheduleChange | Testes de plano puro e preservação de inscritos | Transação Prisma e cópia da versão com alteração da ocorrência selecionada |
 | R8, alterações e impacto | change, evaluate, métricas e snapshots | Teste de conflito de turno | Alterar horas e simular sobreposição |
 | Documentação | README, UML, BPMN | Artefactos incluídos | Rever e publicar no repositório do grupo |
 
@@ -36,7 +37,7 @@
 | A11 | Reabrir aplicação / reiniciar servidor | Cenários e regras mantêm-se na base |
 | A12 | Abrir /simulacoes e /mudancas | Nova rota acessível e redirecionamento da antiga |
 
-A validação integrada A01–A12 **não foi executada neste ambiente**, porque o acesso ao registry.npmjs.org falhou na resolução DNS. A existência de código e testes de domínio não prova que o build ou a integração Prisma/Next funcionem. A CI proposta repete os testes e o build assim que o grupo publicar os artefactos e as dependências estiverem disponíveis.
+A CI do repositório executa `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:sqlite`, `npm run audit`, `npm run setup:db`, `npm run test:install`, a preparação dos dados e `npm run build`. A execução no navegador continua a exigir aceitação manual pelo grupo.
 
 ## Demonstração oral recomendada
 
@@ -58,11 +59,11 @@ Publicar código, schema, migrações, scripts, testes, documentação Markdown,
 | A18 | Pesquisar e paginar Horários, Alterações e Alocação | Máximo de 10 linhas por página; sem avaliação integral automática |
 | A19 | Reabrir um horário guardado e realizar nova alteração | Versões e impactos independentes permanecem disponíveis |
 
-Os testes atuais incluem geração para outro ano, preservação das durações, sábado e desdobramento simultâneo. Os resultados estão em `test-results.txt`. A geração real abrangendo as 26 003 aulas foi executada em memória. Os testes A01–A19 no navegador e a compilação integral continuam pendentes de dependências npm.
+Os testes automatizados incluem geração para outro ano, preservação das durações, sábado, desdobramento simultâneo, integridade SQLite e separação arquitetural. Os resultados de referência da geração estão em `generation-2026.json` e `generation-2027.json`; a auditoria está em `audit-results.json`. A validação manual A01–A19 no navegador continua a exigir execução pelo grupo.
 
 ## Testes de calendário
 
-Ver [calendário académico](calendario-academico.md), `test-results.txt`, `generation-2026.json` e `generation-2027.json`.
+Ver [calendário académico](calendario-academico.md), `generation-2026.json` e `generation-2027.json`.
 
 
 | A20 | Importar usando Dia igual ao fim do 1.º semestre e outro registo posterior | firstSemester = 1 e 0, respetivamente |

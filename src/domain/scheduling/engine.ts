@@ -23,6 +23,7 @@ export type LessonData = {
     sourceRoom?: string | null;
     shift: {
         name: string;
+        type?: string | null;
         courseId: string;
         parentShiftId?: string | null;
         enrolledStudents: number;
@@ -623,3 +624,6 @@ export function generateAcademicSchedule(input: LessonData[], rooms: RoomData[],
         throw Error('A geração não respeita o calendário ou o semestre de origem.');
     return { lessons, changes, unresolved, total: lessons.length };
 }
+
+
+export type EvaluationResult = ReturnType<typeof evaluate>;
