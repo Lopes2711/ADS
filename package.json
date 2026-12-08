@@ -7,12 +7,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "setup:data": "prisma generate && prisma db push && node scripts/import-data.mjs",
+    "setup:data": "npm run setup:db && node --experimental-strip-types scripts/import-data.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "upgrade:db": "python3 scripts/upgrade-db.py && prisma generate",
-    "prepare:data": "python3 scripts/prepare-data.py",
+    "upgrade:db": "python scripts/upgrade-db.py && prisma generate",
+    "prepare:data": "python scripts/prepare-data.py",
     "audit": "node --experimental-strip-types scripts/audit-data.mjs",
-    "test:sqlite": "python3 scripts/check-sqlite.py"
+    "test:sqlite": "python scripts/check-sqlite.py",
+    "calendar:check": "node --experimental-strip-types scripts/check-google-calendar.mjs",
+    "setup:db": "prisma generate && prisma db push",
+    "benchmark:academic": "node --experimental-strip-types scripts/benchmark-academic.mjs"
   },
   "dependencies": {
     "next": "16.4.2",

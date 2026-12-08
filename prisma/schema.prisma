@@ -29,30 +29,31 @@ model User {
 // HORÁRIO / CENÁRIO DE SIMULAÇÃO (Requisitos 2, 4 e 8)
 // ------------------------------------------------------
 model Schedule {
-  id          String      @id @default(uuid())
-  name        String      // Ex: "Horário Oficial 2024/2025 S1", "Simulação Desdobramento PL1"
-  isMain      Boolean     @default(false) // Indica se é o horário ativo/oficial
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id           String           @id @default(uuid())
+  name         String           // Ex: "Horário Oficial 2024/2025 S1", "Simulação Desdobramento PL1"
+  isMain       Boolean          @default(false) // Indica se é o horário ativo/oficial
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
-  lessons     Lesson[]
-  violations  Violation[]
-  parentId String?
-  changes ScheduleChange[]
+  lessons      Lesson[]
+  violations   Violation[]
+  parentId     String?
+  calendarJson String?          // Calendário académico da versão (datas e interrupções)
+  changes      ScheduleChange[]
 }
 
 // ------------------------------------------------------
 // ENTIDADES PRINCIPAIS E CURRICULARES
 // ------------------------------------------------------
 model Course {
-  id          String   @id @default(uuid())
-  name        String   // Ex: "Arquitetura de Software"
-  acronym     String   @unique // Ex: "ARQSOFT"
-  degree      String?  // Ex: "Licenciatura em Engenharia Informática"
-  year        Int?     // Ex: 1, 2 ou 3 (para validar sobreposição de aulas do mesmo ano)
-  semester    Int?     // Ex: 1 ou 2
+  id       String  @id @default(uuid())
+  name     String  // Ex: "Arquitetura de Software"
+  acronym  String  @unique // Ex: "ARQSOFT"
+  degree   String? // Ex: "Licenciatura em Engenharia Informática"
+  year     Int?    // Ex: 1, 2 ou 3 (para validar sobreposição de aulas do mesmo ano)
+  semester Int?    // Legado; a classificação efetiva usa Lesson.firstSemester
 
-  shifts      Shift[]
+  shifts   Shift[]
 }
 
 
@@ -82,99 +83,103 @@ model Shift {
 // INFRAESTRUTURA E SALAS (Requisito 4)
 // ------------------------------------------------------
 model Room {
-  id          String        @id @default(uuid())
-  name        String        @unique // Ex: "C1.03", "Auditório C"
-  building    String?       // Ex: "Edifício 1"
-  capacity    Int           // Requisito 4: Lotação da sala
-  type        String        // Ex: "Normal", "Laboratório", "Anfiteatro"
+  id       String        @id @default(uuid())
+  name     String        @unique // Ex: "C1.03", "Auditório C"
+  building String?       // Ex: "Edifício 1"
+  capacity Int           // Requisito 4: Lotação da sala
+  type     String        // Ex: "Normal", "Laboratório", "Anfiteatro"
 
-  features    RoomFeature[] @relation("RoomFeatures")
-  lessons     Lesson[]
+  features RoomFeature[] @relation("RoomFeatures")
+  lessons  Lesson[]
 }
 
 // Características técnicas e de acessibilidade das salas (Requisito 4)
 model RoomFeature {
-  id          String   @id @default(uuid())
-  name        String   @unique // Ex: "Projetor", "Quadros Duplos", "Computadores"
+  id     String  @id @default(uuid())
+  name   String  @unique // Ex: "Projetor", "Quadros Duplos", "Computadores"
 
-  rooms       Room[]   @relation("RoomFeatures")
-  shifts      Shift[]  @relation("ShiftRequiredFeatures")
+  rooms  Room[]  @relation("RoomFeatures")
+  shifts Shift[] @relation("ShiftRequiredFeatures")
 }
 
 // ------------------------------------------------------
 // INSTÂNCIA DA AULA NO TEMPO (Requisitos 2, 4 e 8)
 // ------------------------------------------------------
 model Lesson {
-  id                 String      @id @default(uuid())
-  date               DateTime    // Data da aula
-  startTime          DateTime    // Hora de início
-  endTime            DateTime    // Hora de fim
+  id                   String      @id @default(uuid())
+  date                 DateTime    // Data da aula
+  startTime            DateTime    // Hora de início
+  endTime              DateTime    // Hora de fim
 
   // Relação com o cenário/versão de horário
-  schedule           Schedule    @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  scheduleId         String
+  schedule             Schedule    @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  scheduleId           String
 
-  shift              Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)
-  shiftId            String
+  shift                Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  shiftId              String
 
-  room               Room?       @relation(fields: [roomId], references: [id])
-  roomId             String?     // Opcional para permitir alocação/sugestão posterior (Requisito 4)
+  room                 Room?       @relation(fields: [roomId], references: [id])
+  roomId               String?     // Opcional para permitir alocação/sugestão posterior (Requisito 4)
 
 
-  sourceKey String?
-  sourceRoom String?
-  enrolled Int?
-  requirement String?
-  groups String?
-  degreeSource String?
+  sourceKey            String?
+  sourceRoom           String?
+  enrolled             Int?
+  requirement          String?
+  groups               String?
+  degreeSource         String?
+  firstSemester        Int?        // 1 = primeiro semestre; 0 = segundo; NULL = por classificar
+  searchText           String      @default("")
+  generationUnresolved Boolean     @default(false) // Falta de solução registada na geração desta versão
   // Violações associadas a esta aula
-  violations         Violation[] @relation("MainLessonViolations")
-  relatedViolations  Violation[] @relation("RelatedLessonViolations")
+  violations           Violation[] @relation("MainLessonViolations")
+  relatedViolations    Violation[] @relation("RelatedLessonViolations")
   @@index([scheduleId, startTime])
+  @@index([scheduleId, generationUnresolved, startTime])
 }
 
 // ------------------------------------------------------
 // GESTÃO DE REGRAS E QUALIDADE DO HORÁRIO (Requisitos 2 e 8)
 // ------------------------------------------------------
 model Rule {
-  id          String   @id @default(uuid())
-  code        String   @unique // Ex: "MAX_3H_CONSECUTIVAS", "CAPACITY_EXCEEDED"
+  id          String  @id @default(uuid())
+  code        String  @unique // Ex: "MAX_3H_CONSECUTIVAS", "CAPACITY_EXCEEDED"
   name        String
   description String
-  isActive    Boolean  @default(true)
-  severity    String   @default("ERRO") // "ERRO" ou "AVISO"
+  isActive    Boolean @default(true)
+  severity    String  @default("ERRO") // "ERRO" ou "AVISO"
 
   // Configurações em JSON (Ex: '{"maxDurationMinutes": 180}')
-  parameters  String?  
+  parameters  String?
 }
 
 model Violation {
-  id               String    @id @default(uuid())
-  description      String    // Ex: "Aula excede 3h seguidas", "Conflito de sobreposição"
-  severity         String    // "ERRO" ou "AVISO"
-  ruleCode         String?
-  createdAt        DateTime  @default(now())
+  id              String   @id @default(uuid())
+  description     String   // Ex: "Aula excede 3h seguidas", "Conflito de sobreposição"
+  severity        String   // "ERRO" ou "AVISO"
+  ruleCode        String?
+  createdAt       DateTime @default(now())
 
   // Permite avaliar a qualidade de um cenário específico (Requisito 8)
-  schedule         Schedule  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  scheduleId       String
+  schedule        Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  scheduleId      String
 
   // Aula afetada principal
-  lesson           Lesson    @relation("MainLessonViolations", fields: [lessonId], references: [id], onDelete: Cascade)
-  lessonId         String
+  lesson          Lesson   @relation("MainLessonViolations", fields: [lessonId], references: [id], onDelete: Cascade)
+  lessonId        String
 
   // Aula secundária envolvida no conflito (se aplicável)
-  relatedLesson    Lesson?   @relation("RelatedLessonViolations", fields: [relatedLessonId], references: [id], onDelete: SetNull)
-  relatedLessonId  String?
+  relatedLesson   Lesson?  @relation("RelatedLessonViolations", fields: [relatedLessonId], references: [id], onDelete: SetNull)
+  relatedLessonId String?
 }
 model ScheduleChange {
- id String @id @default(uuid())
- scheduleId String
- schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
- kind String
- detail String
- beforeJson String
- afterJson String
- policyJson String
- createdAt DateTime @default(now())
+  id         String   @id @default(uuid())
+  scheduleId String
+  schedule   Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  kind       String
+  detail     String
+  beforeJson String
+  afterJson  String
+  policyJson String
+  createdAt  DateTime @default(now())
 }

@@ -1,0 +1,115 @@
+{
+  "source": {
+    "start1": "2022-09-01",
+    "end1": "2023-01-31",
+    "start2": "2023-02-01",
+    "end2": "2023-06-30",
+    "breaks": []
+  },
+  "target": {
+    "start1": "2027-09-14",
+    "end1": "2027-12-19",
+    "start2": "2028-02-08",
+    "end2": "2028-06-05",
+    "breaks": [
+      {
+        "start": "2027-11-02",
+        "end": "2027-11-06",
+        "scope": "all",
+        "target": ""
+      },
+      {
+        "start": "2027-11-09",
+        "end": "2027-11-13",
+        "scope": "course",
+        "target": "ME"
+      },
+      {
+        "start": "2028-03-22",
+        "end": "2028-03-29",
+        "scope": "all",
+        "target": ""
+      }
+    ]
+  },
+  "total": 26003,
+  "semester1": 25960,
+  "semester2": 43,
+  "withProposal": 25167,
+  "unresolved": 836,
+  "saturdays": 0,
+  "calendarViolations": 0,
+  "elapsedMs": 1627,
+  "metrics": [
+    {
+      "code": "MAX_3H_CONSECUTIVAS",
+      "evaluated": 26003,
+      "violations": 183,
+      "unknownOrNotApplicable": 0,
+      "rate": 0.7037649501980541
+    },
+    {
+      "code": "SHIFT_OVERLAP",
+      "evaluated": 26003,
+      "violations": 0,
+      "unknownOrNotApplicable": 0,
+      "rate": 0
+    },
+    {
+      "code": "GROUP_OVERLAP",
+      "evaluated": 25957,
+      "violations": 0,
+      "unknownOrNotApplicable": 46,
+      "rate": 0
+    },
+    {
+      "code": "ROOM_OVERLAP",
+      "evaluated": 24092,
+      "violations": 0,
+      "unknownOrNotApplicable": 1911,
+      "rate": 0
+    },
+    {
+      "code": "ROOM_CAPACITY",
+      "evaluated": 24092,
+      "violations": 0,
+      "unknownOrNotApplicable": 1911,
+      "rate": 0
+    },
+    {
+      "code": "ROOM_TYPE",
+      "evaluated": 24092,
+      "violations": 0,
+      "unknownOrNotApplicable": 1911,
+      "rate": 0
+    },
+    {
+      "code": "MISSING_ROOM",
+      "evaluated": 24748,
+      "violations": 656,
+      "unknownOrNotApplicable": 1255,
+      "rate": 2.650719250040407
+    },
+    {
+      "code": "INVALID_INTERVAL",
+      "evaluated": 26003,
+      "violations": 0,
+      "unknownOrNotApplicable": 0,
+      "rate": 0
+    },
+    {
+      "code": "CAMPUS_CALENDAR",
+      "evaluated": 26003,
+      "violations": 0,
+      "unknownOrNotApplicable": 0,
+      "rate": 0
+    },
+    {
+      "code": "ACADEMIC_CALENDAR",
+      "evaluated": 26003,
+      "violations": 0,
+      "unknownOrNotApplicable": 0,
+      "rate": 0
+    }
+  ]
+}

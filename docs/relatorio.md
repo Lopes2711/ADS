@@ -35,6 +35,7 @@ A arquitetura de origem utilizava Tailwind; nesta entrega a interface utiliza CS
 | Curso | Lesson.degreeSource, valor original |
 | Turma | Lesson.groups, valor original; divisão por vírgula apenas para análise |
 | Dia, Início, Fim | Lesson.date, startTime, endTime |
+| Dia e fim do primeiro semestre indicado na importação | Lesson.firstSemester (1 se Dia <= fim; 0 caso contrário) |
 | Inscritos no turno | Lesson.enrolled; Shift.enrolledStudents como valor de referência |
 | Características da sala pedida para a aula | Lesson.requirement |
 | Sala da aula | Lesson.roomId, se nome igual ao catálogo; Lesson.sourceRoom conserva o nome da origem |
@@ -107,3 +108,12 @@ A gestão de professores foi removida a pedido do grupo, incluindo entidades, re
 A geração é iniciada no separador Horários e grava uma nova versão nomeada para o ano letivo solicitado. O calendário é transposto por semanas inteiras a partir da semana de 1 de setembro, preservando o dia da semana e a duração. São avaliadas todas as ocorrências do horário de origem; as que não têm nova solução mantêm os valores anteriores na data transposta e permanecem disponíveis para alterações posteriores. A geração não supõe feriados ou aulas adicionais nem garante um ótimo global.
 
 A navegação foi reduzida a 10 aulas por página, com consultas específicas e auditoria sob pedido. A avaliação integral e a persistência são operações explícitas. A duplicação das linhas inalteradas em alterações ad hoc é executada por SQL em SQLite; os resultados de impacto guardam métricas e diferenças, em vez de repetir todas as incidências de ambas as versões. O modelo Prisma não sofreu novas alterações.
+
+## Calendário de funcionamento
+
+Ver [restrições de calendário e validação](calendario.md). A regra obrigatória CAMPUS_CALENDAR é aplicada na geração, na alteração de ocorrências e na auditoria.
+
+
+## Calendário académico e classificação binária
+
+A classificação `firstSemester` pertence à ocorrência, não à UC. A geração de um novo horário conserva esse indicador, a UC, o curso e o turno. As quatro datas dos semestres e as interrupções do destino são introduzidas independentemente do calendário de origem, mesmo quando se trata do mesmo ano letivo. O relatório do calendário e os benchmarks atualizados estão em `docs/calendario-academico.md`, `docs/generation-2026.json` e `docs/generation-2027.json`.

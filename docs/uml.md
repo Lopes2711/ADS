@@ -204,3 +204,7 @@ flowchart TD
  F --> G[Guardar nova versão e impacto]
  G --> H([Consultar ou alterar horário guardado])
 ```
+
+## Extensão do calendário académico
+
+Consultar [modelo do calendário, interrupções e associação ao semestre](calendario-academico.md#modelo-uml-extensão).

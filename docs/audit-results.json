@@ -1,6 +1,6 @@
 {
   "total": 26003,
-  "incidences": 7791,
+  "incidences": 7793,
   "metrics": [
     {
       "code": "MAX_3H_CONSECUTIVAS",
@@ -57,6 +57,13 @@
       "violations": 0,
       "unknownOrNotApplicable": 0,
       "rate": 0
+    },
+    {
+      "code": "CAMPUS_CALENDAR",
+      "evaluated": 26003,
+      "violations": 2,
+      "unknownOrNotApplicable": 0,
+      "rate": 0.00769142022074376
     }
   ]
 }

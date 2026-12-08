@@ -18,5 +18,5 @@ jobs:
       - run: npm test
       - run: npm run test:sqlite
       - run: npm run audit
-      - run: npm run setup:data
+      - run: npm run setup:data -- --calendar tests/source-calendar.example.json
       - run: npm run build

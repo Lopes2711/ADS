@@ -4,7 +4,7 @@
 
 - Testes unitários de duração consecutiva, mudança de limite, regras desligadas, gravidade, adjacência, conflito de turno, conflito de turmas, elegibilidade de sala, ausência de requisito, falta de informação, isolamento lógico e desdobramento.
 - Auditoria real da preparação dos dois CSV e cálculo das métricas do motor puro.
-- Aplicação das cinco migrações SQL numa instância SQLite em memória, inserção dos 26 003 registos normalizados e 131 salas, verificação de chaves estrangeiras.
+- Aplicação das sete migrações SQL numa instância SQLite em memória, inserção dos 26 003 registos normalizados e 131 salas, verificação de chaves estrangeiras.
 - Verificação de sintaxe TS/TSX através do transpileModule do TypeScript global. Não substitui a verificação integral de tipos com as dependências instaladas.
 
 ## Matriz de rastreabilidade
@@ -51,11 +51,21 @@ Publicar código, schema, migrações, scripts, testes, documentação Markdown,
 | ID | Passo | Resultado esperado |
 |---|---|---|
 | A13 | Horários → Novo horário, mesmo ano | Todas as ocorrências preservadas e versão nomeada guardada |
-| A14 | Gerar para 2026/2027 a partir de 2022/2023 | Datas transpostas, mesmos dias da semana, durações preservadas |
+| A14 | Gerar para 2026/2027 a partir de 2022/2023 | Aulas no semestre equivalente do calendário escolhido, durações preservadas |
 | A15 | Alterações → mover uma aula para sábado 14:30 | A duração é preservada e a versão anterior não muda |
 | A16 | Desdobrar uma aula no mesmo horário | Duas ocorrências distintas, conservação dos inscritos, sala de B elegível ou ausência explícita |
 | A17 | Desdobrar outra aula e escolher outra data/hora | Só a ocorrência selecionada é repartida |
 | A18 | Pesquisar e paginar Horários, Alterações e Alocação | Máximo de 10 linhas por página; sem avaliação integral automática |
 | A19 | Reabrir um horário guardado e realizar nova alteração | Versões e impactos independentes permanecem disponíveis |
 
-Foram aprovados 20 testes unitários, incluindo geração para outro ano, preservação das durações, sábado e desdobramento simultâneo. A geração real abrangendo as 26 003 aulas foi executada em memória. Os testes A01–A19 no navegador e a compilação integral continuam pendentes de dependências npm.
+Os testes atuais incluem geração para outro ano, preservação das durações, sábado e desdobramento simultâneo. Os resultados estão em `test-results.txt`. A geração real abrangendo as 26 003 aulas foi executada em memória. Os testes A01–A19 no navegador e a compilação integral continuam pendentes de dependências npm.
+
+## Testes de calendário
+
+Ver [calendário académico](calendario-academico.md), `test-results.txt`, `generation-2026.json` e `generation-2027.json`.
+
+
+| A20 | Importar usando Dia igual ao fim do 1.º semestre e outro registo posterior | firstSemester = 1 e 0, respetivamente |
+| A21 | Criar duas versões do mesmo ano letivo com datas e interrupções diferentes | Calendários independentes; o indicador de semestre é preservado |
+| A22 | Gerar para 2026/2027 e 2027/2028 | Todas as ocorrências da referência preservadas; nenhuma fora do semestre ou calendário permitido |
+| A23 | Migrar base antiga em Windows | Cópia de segurança, coluna firstSemester e leitura UTF-8 sem perda de aulas |

@@ -33,7 +33,7 @@ A navegação normal não hidrata o horário completo: consulta apenas a página
 
 ## Validação
 
-- 20 testes unitários aprovados; ver `test-results.txt`.
+- Consultar os testes unitários atuais em `test-results.txt`.
 - A geração integral para 2026/2027 a partir de 2022/2023 abrangeu 26 003 aulas; 24 872 com proposta, 1 131 sem solução nova. O tempo de cerca de 10 s corresponde apenas ao algoritmo em memória.
 - Teste de SQLite, sintaxe TypeScript/TSX e tipos do motor puro executados.
 - O build Next.js e o teste integrado no navegador permanecem pendentes: as dependências npm não estão disponíveis integralmente no ambiente. Não se pode afirmar uma latência real de navegação sem esse teste.
