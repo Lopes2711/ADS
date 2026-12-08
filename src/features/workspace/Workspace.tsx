@@ -184,7 +184,7 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
                     </div>)}
                     {evaluation.findings.length > 12 && <p className="muted">A mostrar as primeiras 12 incidências. Os indicadores acima incluem a avaliação completa.</p>}
                   </div>}
-              <Link href="/comparar?left=" className="text-link">Comparar esta versão com outra →</Link>
+              <Link href={"/comparar?left=" + sid} className="text-link">Comparar esta versão com outra →</Link>
             </>}
       </section>}
 
