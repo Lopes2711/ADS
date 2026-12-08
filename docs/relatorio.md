@@ -1,0 +1,101 @@
+# Projeto ADS · Gestão de horários académicos
+
+## 1. Objetivo e âmbito
+
+A aplicação dá suporte à gestão de horários do ISCTE e à avaliação das decisões de afetação de recursos. Os três requisitos são complementares: o R2 estabelece a informação e as regras de validação; o R4 sugere salas compatíveis; o R8 permite alterar pontualmente um horário e analisar o impacto de cada intervenção.
+
+O ponto de partida é o ZIP ADS-main fornecido pelo grupo. O projeto original já incluía páginas para horários, regras, alocação, alterações e importação, modelos Prisma para horários, aulas, salas, turnos e docentes, um conjunto demonstrativo de dados e operações de alteração direta. A evolução substitui o conjunto demonstrativo por transformação dos dois CSV de apoio, reforça a análise de sequências de aulas e conflitos, implementa sugestões efetivas de salas e passa a guardar versões independentes. Não se utiliza uma ontologia: o enunciado permite um modelo de dados relacional e a estrutura original já contém Prisma/SQLite.
+
+## 2. Arquitetura e decisões de desenho
+
+| Componente | Tecnologia | Justificação |
+|---|---|---|
+| Interface | Next.js App Router, React, CSS | Aproveita as rotas do projeto; tabelas paginadas, formulários e comparação de versões |
+| Backend | TypeScript, Server Actions | Mantém frontend e backend numa aplicação full-stack |
+| Persistência | Prisma 5.22 e SQLite | Preserva o modelo relacional, permite consultas e transações |
+| Transformação | Python 3, módulo csv/json | Leitura robusta do separador, BOM e campos CSV, sem dependências adicionais |
+| Validação | TypeScript puro | Regras testáveis, independentes da interface e da persistência |
+| Testes | Node.js test runner; SQLite via Python | Testes automatizados sem dependências de teste adicionais |
+| Documentação | Mermaid UML, BPMN 2.0 XML, Markdown | Artefactos versionáveis e visualizáveis no GitHub ou modelador BPMN |
+
+A aplicação separa apresentação, serviços e persistência. `domain.ts` é uma biblioteca pura, `project.ts` coordena as operações de negócio, as Server Actions recebem formulários e o Prisma abstrai o acesso à BD. A configuração das regras é orientada a dados: código, ativação, gravidade e parâmetros. A implementação atual utiliza um conjunto explícito de regras num único módulo e não pretende ser um motor genérico de linguagens de regras. Novos tipos de regras exigem implementação e teste adicionais.
+
+A arquitetura de origem utilizava Tailwind; nesta entrega a interface utiliza CSS próprio para reduzir dependências de compilação CSS. As dependências originais permanecem no lockfile. A abordagem de alterações segue a ideia de Command (operação identificada e registada) e de snapshots (versões preservadas); não é uma implementação integral dos padrões GoF.
+
+## 3. R2 – Modelo de dados e transformação
+
+### Dados de origem e mapeamento
+
+| CSV / coluna | Destino |
+|---|---|
+| ClassroomsCatalog / Nome sala, Edifício, Capacidade Normal | Room.name, building, capacity |
+| Colunas de características do catálogo assinaladas com X | RoomFeature e relação muitos-para-muitos Room–RoomFeature |
+| HorarioDeExemplo / Unidade de execução | Course.name (UC); chave técnica derivada do nome, não sigla oficial |
+| Turno | Shift.name; chave derivada da UC e turno |
+| Curso | Lesson.degreeSource, valor original |
+| Turma | Lesson.groups, valor original; divisão por vírgula apenas para análise |
+| Dia, Início, Fim | Lesson.date, startTime, endTime |
+| Inscritos no turno | Lesson.enrolled; Shift.enrolledStudents como valor de referência |
+| Características da sala pedida para a aula | Lesson.requirement |
+| Sala da aula | Lesson.roomId, se nome igual ao catálogo; Lesson.sourceRoom conserva o nome da origem |
+| Docente | Não fornecido: professorId nulo até identificação manual |
+
+O catálogo é a referência de capacidade e características; a lotação reportada e as características reais do horário permanecem no CSV original e não substituem o catálogo. A capacidade de exame e o dia da semana não são necessários para os requisitos selecionados; permanecem nas fontes. A hora civil do horário é guardada como representação UTC sem conversão de fuso, para evitar alterações dos valores originais. A aplicação atual não trata aulas que atravessem a meia-noite.
+
+Resultado reproduzível da preparação: 26 019 linhas, 3 duplicados exatos eliminados, 13 linhas distintas com data/hora inválida ou ausente colocadas no relatório de rejeições, 26 003 aulas importáveis, 759 UCs identificadas pelo título, 1 727 turnos, 131 salas. A sala de origem `0S08` não existe com esse nome no catálogo (55 ocorrências); os identificadores em notação científica são preservados literalmente e não se inventam equivalências. Não há informação de docentes nos dois ficheiros. O intervalo temporal dos registos datados é 02/09/2022 a 07/06/2023.
+
+### Modelo relacional
+
+Mantêm-se Schedule, Course, Shift, Room, RoomFeature, Professor, Lesson, Rule e as restantes entidades originais. Acrescentam-se atributos por ocorrência (inscritos, requisito, grupos, identificação de origem e curso de origem), índice por versão/data, referência da versão anterior e ScheduleChange para guardar cada alteração, a política e os resultados antes/depois. O modelo Violation original é preservado para compatibilidade, mas a interface calcula as violações em tempo de consulta para evitar resultados desatualizados. Os snapshots de impacto são persistidos.
+
+A identidade de uma aula é separada da sua representação através de `sourceKey`. Uma cópia conserva a chave da ocorrência original; uma nova ocorrência criada pelo desdobramento recebe nova chave. As associações aos turnos originais são preservadas pela relação pai/filho. Os objetos de referência não são modificados pelas simulações.
+
+### Regras implementadas
+
+| Código | Lógica |
+|---|---|
+| MAX_3H_CONSECUTIVAS | Bloco de aulas da mesma UC e turma na mesma data; união de intervalos contíguos/sobrepostos; violação se duração superior ao limite, por defeito 180 min. Quando não há turma, usa-se o turno como aproximação. |
+| PROFESSOR_OVERLAP | Mesmo professor identificado em duas aulas temporalmente sobrepostas |
+| SHIFT_OVERLAP | Mesmo turno em aulas sobrepostas |
+| GROUP_OVERLAP | Pelo menos um identificador de turma comum em aulas sobrepostas |
+| ROOM_OVERLAP | Mesma sala identificada em aulas sobrepostas |
+| ROOM_CAPACITY | Inscritos superiores à capacidade normal do catálogo |
+| ROOM_TYPE | Requisito da aula não satisfeito pelas características do catálogo, quando existe mapeamento conhecido |
+| MISSING_ROOM | Aula que requer sala mas sem atribuição registada e sem nome de origem pendente de identificação |
+| INVALID_INTERVAL | Fim igual ou anterior ao início |
+
+Dois intervalos [início,fim) sobrepõem-se quando início A < fim B e início B < fim A. Aulas que terminam exatamente quando outra começa não têm conflito de ocupação. A sequência de duração é agrupada por UC/turma/data e considera adjacência temporal exata; a regra pode ser parametrizada de 1 a 1440 minutos. A sobreposição de turmas é uma sinalização a verificar, dado que não se dispõe de inscrições individuais nem das relações entre opções alternativas. A comparação de professores só abrange docentes identificados, não representa uma auditoria completa da disponibilidade de todos os professores.
+
+O resultado apresenta ocorrências afetadas únicas por regra, incidências (uma regra pode afetar duas aulas), número avaliável e número não avaliado/não aplicável. A falta de evidência não é automaticamente conformidade. Regras novas podem ser acrescentadas ao catálogo e ao motor; parâmetros de regras existentes podem ser alterados pela interface. Os resultados históricos de cada simulação guardam a política usada na altura.
+
+## 4. R4 – Sugestão de salas
+
+Para a aula selecionada, o serviço pesquisa todas as salas e exclui as que não cumprem capacidade, característica exigida ou disponibilidade no intervalo pretendido. A condição de capacidade é capacidade >= inscritos. A característica é procurada nas colunas assinaladas do catálogo; a expressão `Sala/anfiteatro aulas` é interpretada como alternativa entre sala normal e anfiteatro. `Lab ISTA` não tem equivalência inequívoca no catálogo, pelo que não é tratado como incompatibilidade comprovada nem gera sugestões automáticas. Quando o requisito não é conhecido não se sugere uma sala como confirmadamente adequada. A disponibilidade corresponde às ocupações conhecidas na versão selecionada, não a um sistema externo de reservas.
+
+As salas elegíveis são ordenadas de forma determinística por capacidade excedente (capacidade – inscritos) crescente e nome como desempate. Esta decisão é suficiente para o R4: o enunciado pede sugestões, não uma otimização global. Não se atribuem pesos arbitrários nem se apresenta TOPSIS como implementado. Se o grupo adicionar critérios independentes e mensuráveis (p. ex. distância e equipamentos preferenciais), pode introduzir TOPSIS com pesos iguais. A alocação simultânea de muitas aulas exigiria um algoritmo adicional de otimização global.
+
+Ao confirmar uma sugestão, o backend verifica novamente a elegibilidade e cria uma versão; não altera diretamente o horário de referência. Nenhuma sala encontrada é um resultado legítimo, apresentado ao utilizador.
+
+## 5. R8 – Alterações e impacto
+
+As operações disponíveis são a alteração do número de inscritos de uma ocorrência, alteração de data/hora, atribuição de sala, substituição de docente numa aula, turno, UC ou nas aulas de um docente identificado nessa UC, e desdobramento do turno.
+
+O utilizador escolhe a versão de origem e uma aula. O serviço lê e avalia a versão base, valida os parâmetros, cria a nova versão, copia as aulas, aplica a operação, reavalia todas as regras e regista os resultados numa única transação. Se uma etapa falhar, a transação não deve publicar alterações parciais. O horário original não muda. A cópia integral de cada versão é uma decisão simples e robusta para o volume histórico, embora utilize mais espaço que uma representação por diferenças.
+
+No desdobramento, o grupo A recebe n inscritos e o grupo B recebe N−n em cada ocorrência. Valida-se que ambos são positivos e que a conservação de inscritos é respeitada. Todas as aulas do turno são processadas. O utilizador indica o deslocamento de 1 a 7 dias para o grupo B; não se presume que o novo intervalo seja automaticamente viável. O docente é inicialmente conservado e a sala do B é libertada, para posterior sugestão; podem surgir conflitos e falta de sala. Como os CSV não contêm estudantes individuais, o sistema conserva os identificadores das turmas de origem nos dois turnos; conflitos entre subgrupos são candidatos a validação humana. Não há atribuição automática de estudantes nem garantia de que os turnos desdobrados correspondam a grupos disjuntos reais.
+
+Para cada regra i, o indicador de afetação é V_i = 100 × aulas afetadas / aulas avaliáveis. Sem aulas avaliáveis, o resultado é indeterminado. O impacto Δ_i = V_i(depois) − V_i(antes) é expresso em pontos percentuais; valores negativos indicam menor afetação. São também apresentados valores absolutos, denominadores e novas/resolvidas incidências por identidade da ocorrência. Uma alteração que cria conflitos não é considerada validada apenas por reduzir outro indicador. Não se agrega a qualidade numa pontuação única, porque não foram fornecidos pesos nem uma política formal de compensação entre critérios. Uma comparação por critério é mais transparente e satisfaz o R8.
+
+## 6. Validação e resultados
+
+A auditoria executada sobre os dados preparados encontra 7 791 incidências na configuração inicial. Ver `audit-results.json` para os denominadores e taxas. Entre os resultados: 1 869 aulas afetadas pela regra de duração, 3 328 por capacidade insuficiente, 650 por requisitos de sala não satisfeitos, 1 013 sem sala atribuída confirmada e 1 152 afetadas por sobreposições de turma. As incidências não correspondem à soma de aulas afetadas, pois pares podem originar uma incidência com duas aulas e uma aula pode violar várias regras. A regra de docentes tem cobertura zero nos dados históricos. Os resultados dependem dos mapeamentos e pressupostos acima e não constituem validação institucional dos horários do ISCTE.
+
+Foram executados testes unitários das regras, sugestões, alterações puras e casos sem informação, a auditoria real e um teste independente de migrações e integridade referencial SQLite. A validação integral com Next.js/Prisma fica pendente de acesso ao npm; não foi possível confirmar o build ou os fluxos web neste ambiente. Consultar `validacao.md`.
+
+## 7. Limitações e evolução
+
+Protótipo local sem controlo efetivo de acessos. O modelo User original permanece, mas não existe autenticação implementada nesta entrega. Não deve ser exposto numa rede pública. Regras de indisponibilidade docente, mancha horária institucional e outras políticas exigem documentação oficial e dados adicionais. Não se introduzem regras institucionais não constantes do enunciado ou dos dados. O sistema não resolve automaticamente toda a calendarização, não aprova/publica versões e não implementa TOPSIS nem um otimizador global. Não existe importação arbitrária pela interface; a importação dos dois CSV é reproduzível por CLI. A disponibilidade não é garantida fora dos dados fornecidos. A comparação não é causal quando se compara um conjunto de versões em vez de uma alteração individual; a aplicação guarda precisamente um snapshot por operação para mitigar essa limitação.
+
+## 8. Conclusão
+
+A entrega desenvolve o modelo relacional existente e três módulos complementares: gestão e validação de dados, sugestão de salas e avaliação de alterações ad hoc. As opções de desenho privilegiam rastreabilidade, extensibilidade, explicabilidade dos indicadores e conservação da versão original. A confirmação final de funcionamento exige a validação integrada documentada no plano de testes.

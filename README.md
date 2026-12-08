@@ -1,138 +1,77 @@
-# ADS - User Directory App
+# ADS · Gestão de horários académicos
 
-A full-stack web application built with **Next.js 16** (App Router), **React 19**, **Tailwind CSS**, and **Prisma ORM** with **SQLite**.
+Projeto de Arquitetura e Desenho de Software. Desenvolvimento dos requisitos **R2, R4 e R8** sobre o repositório inicial ADS (`ADS-main.zip`), mantendo Next.js, React, TypeScript, Prisma e SQLite. Implementação local de caráter académico, sem autenticação efetiva ou publicação automática de horários.
 
----
+## Instalação e execução
 
-## 🚀 Getting Started for New Team Members
+Requisitos: Node.js 22.16 ou superior, npm, Git. Python 3 é necessário apenas para regenerar os dados e executar a verificação independente SQLite. Execute no diretório que contém `package.json`:
 
-Welcome to the team! Follow this step-by-step guide to get the project running locally on your machine for the first time.
-
-### 1. Prerequisites
-
-Make sure you have the following installed on your machine:
-
-- **Node.js**: `v20.x` or later (LTS recommended) — verify with `node -v`
-- **npm**: `v10.x` or later (bundled with Node.js) — verify with `npm -v`
-- **Git**
-
----
-
-### 2. First-Time Setup Instructions
-
-#### Step 1: Clone the repository
 ```bash
-git clone <repository-url>
-cd ADS
-```
-
-#### Step 2: Install dependencies
-Install project dependencies using `npm`:
-```bash
-npm install
-```
-> **Note:** A `postinstall` script runs automatically (`prisma skills sync`), which synchronizes agent/assistant skills configured in `prisma.config.ts`.
-
-#### Step 3: Configure Environment Variables
-Copy the template `.env.example` file to create your local `.env`:
-```bash
-cp .env.example .env
-```
-By default, the `.env` file uses a local SQLite database:
-```env
-DATABASE_URL="file:./dev.db"
-```
-*(No external database service or cloud credentials required for local development!)*
-
-#### Step 4: Initialize the Database
-Run Prisma migrations to set up the local SQLite database and generate the Prisma Client:
-```bash
-npx prisma migrate dev
-```
-This command will:
-- Create the local SQLite database file (`prisma/dev.db`) if it doesn't already exist.
-- Apply all existing database migrations located in `prisma/migrations/`.
-- Generate the latest type-safe `@prisma/client`.
-
-#### Step 5: Start the Development Server
-```bash
+npm ci
+npm run setup:data
 npm run dev
 ```
 
-#### Step 6: Access the App
-Open your browser and navigate to:
-👉 **[http://localhost:3000](http://localhost:3000)**
+Abra http://localhost:3000. O primeiro comando instala as dependências originais do projeto; `setup:data` gera o cliente Prisma, cria/atualiza o esquema SQLite e importa os dados preparados. O ficheiro `data/prepared.json` acompanha o projeto, pelo que não é necessário Python para o arranque normal. A importação recusa uma base que já contenha horários. Não elimine uma base existente sem cópia de segurança. A base local é `prisma/dev.db`; não deve ser publicada no GitHub.
 
-You should see the User Directory interface where you can create and view users.
+Para regenerar os dados a partir dos CSV fornecidos:
 
----
+```bash
+npm run prepare:data
+npm run audit
+npm test
+npm run test:sqlite
+```
 
-## 🛠️ Available Scripts
+O script de preparação lê CSV com separador `;` e BOM UTF-8. O resultado normalizado é importado com Prisma em transação. Não há carregamento arbitrário de novos CSV pelo navegador: a transformação inicial é disponibilizada como comando reproduzível. A página Dados apresenta o relatório da importação.
 
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Starts the Next.js development server with Turbopack at `http://localhost:3000` |
-| `npm run build` | Builds the application for production |
-| `npm run start` | Runs the compiled production build |
-| `npm run lint` | Runs ESLint to check for code quality and style issues |
-| `npx prisma studio` | Opens an interactive web GUI at `http://localhost:5555` to inspect and edit database records |
-| `npx prisma migrate dev` | Applies new or pending database migrations and updates Prisma Client |
-| `npx prisma generate` | Regenerates Prisma Client types (useful after schema updates) |
+## Como demonstrar as funcionalidades
 
----
+1. **R2** – Abra Horários; pesquise por UC, turno, turma, sala ou data. Selecione uma aula e visualize as violações. Na página Regras altere o limite de 180 para 240 minutos e volte a consultar os indicadores. As regras podem ser ativadas/desativadas e ter gravidade configurada. O cálculo é feito sobre os dados persistidos e a política ativa.
+2. **R4** – Abra Salas, pesquise e selecione uma aula que necessite de sala. O sistema apresenta alternativas com capacidade, características e disponibilidade compatíveis. Selecione Simular atribuição; a aplicação guarda uma nova versão e apresenta o impacto.
+3. **R8** – Abra Simulações, selecione uma aula e altere os inscritos, o horário, o docente ou desdobre o turno. O desdobramento produz dois turnos e copia todas as ocorrências do turno original; o grupo B é deslocado pelo número de dias escolhido e fica sem sala para posterior atribuição. O impacto apresenta incidências novas/resolvidas e métricas antes/depois. É possível selecionar o cenário criado e continuar as alterações ou voltar à versão anterior. O original nunca é alterado por estas operações.
+4. **Docentes** – Os dois CSV entregues não identificam docentes. Registe manualmente docentes confirmados ou nomes fictícios claramente destinados a teste. Atribua um docente a duas aulas sobrepostas numa versão de teste para demonstrar a deteção de conflitos. Não confunda dados fictícios com dados históricos reais.
 
-## 📂 Project Structure
+## Estrutura
 
 ```text
-ADS/
-├── prisma/
-│   ├── migrations/        # SQL migration history
-│   ├── dev.db             # Local SQLite database (generated, git-ignored)
-│   └── schema.prisma      # Prisma schema definition (User model, SQLite datasource)
-├── src/
-│   ├── app/
-│   │   ├── actions.ts     # Next.js Server Actions (e.g., createUser)
-│   │   ├── globals.css    # Tailwind CSS and global styling
-│   │   ├── layout.tsx     # Root layout component
-│   │   └── page.tsx       # Main page: User directory list & creation form
-│   └── lib/
-│       └── prisma.ts      # Singleton PrismaClient instance
-├── .env.example           # Sample environment variable template
-├── prisma.config.ts       # Prisma CLI configuration & agent skills sync
-├── package.json           # Project dependencies and npm scripts
-└── tsconfig.json          # TypeScript compiler configuration
+src/app/                 Páginas e Server Actions Next.js
+src/components/          Interface e navegação
+src/lib/domain.ts        Motor puro de regras, elegibilidade e plano de desdobramento
+src/lib/project.ts       Consulta, transações, cópia de versões e avaliação de impacto
+src/lib/prisma.ts        Cliente de persistência
+prisma/schema.prisma     Modelo relacional
+prisma/migrations/       Migrações SQL (inclui evolução do modelo original)
+data/                    CSV de origem e transformação preparada
+scripts/                 Preparação, importação, auditoria e verificação SQLite
+tests/                   Testes unitários Node.js
+ docs/                   Relatório, UML, BPMN, resultados e rastreabilidade
+.github/workflows/       CI proposta para testes e build
 ```
 
----
+## Documentação técnica e artefactos
 
-## 🏗️ Tech Stack
+- [Relatório de projeto](docs/relatorio.md)
+- [Diagramas UML e arquitetura](docs/uml.md) – Mermaid, visível no GitHub.
+- [Processo BPMN de simulação](docs/simulacao.bpmn) – abrir em Camunda Modeler ou bpmn.io.
+- [Relatório de importação](docs/import-report.json)
+- [Resultados da auditoria real](docs/audit-results.json)
+- [Testes unitários executados](docs/test-results.txt)
+- [Plano de validação e entrega](docs/validacao.md)
 
-- **Framework**: [Next.js 16](https://nextjs.org/) (App Router, Turbopack)
-- **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **UI & Styling**: [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/)
-- **Database & ORM**: [SQLite](https://www.sqlite.org/) with [Prisma ORM](https://www.prisma.io/)
-- **Data Flow**: Next.js Server Actions (`'use server'`) with `revalidatePath`
+## Estado da validação
 
----
+Foram executados os testes unitários, a auditoria dos 26 003 registos normalizados e a verificação independente das quatro migrações e das chaves estrangeiras em SQLite. A instalação npm não pôde ser concluída no ambiente de desenvolvimento desta entrega, por falha DNS de acesso ao registry.npmjs.org. Por isso, o build Next.js, a geração do cliente Prisma, a importação através do Prisma e os fluxos completos no browser **ainda têm de ser validados** na máquina do grupo. Os testes unitários não equivalem a testes da integração web/Prisma. O código e os dados foram preparados para essa execução; as versões de dependências foram mantidas a partir do ZIP original.
 
-## ❓ Troubleshooting & FAQs
+## GitHub
 
-### Prisma Client Type Mismatches or "PrismaClientInitializationError"
-If you encounter issues where Prisma types appear missing or stale:
+Extraia o ZIP para uma pasta de trabalho, faça uma cópia/commit do estado atual do vosso repositório e copie os ficheiros desta entrega para uma branch de desenvolvimento. Reveja as alterações e os direitos de divulgação dos dados de origem antes de publicar os CSV.
+
 ```bash
-npx prisma generate
+git switch -c feature/r2-r4-r8
+git add .
+git commit -m "Implementa regras, alocação de salas e simulação de horários"
+git push -u origin feature/r2-r4-r8
 ```
 
-### Resetting the Database
-To reset your local development database to a clean state with fresh migrations:
-```bash
-npx prisma migrate reset
-```
-*(Warning: This will clear all data in your local `dev.db` file.)*
-
-### Port 3000 is Already in Use
-If port 3000 is occupied by another service:
-```bash
-npm run dev -- -p 3001
-```
-Then visit `http://localhost:3001`.
+Abra um pull request e execute a validação descrita em `docs/validacao.md`. Não foram efetuados commits ou uploads diretamente no vosso GitHub.

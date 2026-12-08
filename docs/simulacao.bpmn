@@ -1,0 +1,123 @@
+<?xml version='1.0' encoding='utf-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_ADS" targetNamespace="https://ads.example/bpmn">
+  <bpmn:process id="Simulation" name="Simular alteração de horário" isExecutable="false">
+    <bpmn:startEvent id="Start" name="Início" />
+    <bpmn:userTask id="Select" name="Selecionar versão e aula" />
+    <bpmn:userTask id="Input" name="Indicar alteração e parâmetros" />
+    <bpmn:serviceTask id="Check" name="Validar dados e elegibilidade" />
+    <bpmn:exclusiveGateway id="Gate" name="Válida?" />
+    <bpmn:serviceTask id="Before" name="Avaliar versão base" />
+    <bpmn:serviceTask id="Apply" name="Criar cópia e aplicar alteração" />
+    <bpmn:serviceTask id="After" name="Reavaliar regras" />
+    <bpmn:serviceTask id="Save" name="Guardar versão e impacto" />
+    <bpmn:userTask id="Show" name="Consultar impacto" />
+    <bpmn:endEvent id="End" name="Fim" />
+    <bpmn:serviceTask id="Reject" name="Informar erro, sem alteração" />
+    <bpmn:endEvent id="EndFail" name="Fim sem mudança" />
+    <bpmn:sequenceFlow id="Flow0" sourceRef="Start" targetRef="Select" />
+    <bpmn:sequenceFlow id="Flow1" sourceRef="Select" targetRef="Input" />
+    <bpmn:sequenceFlow id="Flow2" sourceRef="Input" targetRef="Check" />
+    <bpmn:sequenceFlow id="Flow3" sourceRef="Check" targetRef="Gate" />
+    <bpmn:sequenceFlow id="Flow4" sourceRef="Gate" targetRef="Before" name="Sim" />
+    <bpmn:sequenceFlow id="Flow5" sourceRef="Before" targetRef="Apply" />
+    <bpmn:sequenceFlow id="Flow6" sourceRef="Apply" targetRef="After" />
+    <bpmn:sequenceFlow id="Flow7" sourceRef="After" targetRef="Save" />
+    <bpmn:sequenceFlow id="Flow8" sourceRef="Save" targetRef="Show" />
+    <bpmn:sequenceFlow id="Flow9" sourceRef="Show" targetRef="End" />
+    <bpmn:sequenceFlow id="Flow10" sourceRef="Gate" targetRef="Reject" name="Não" />
+    <bpmn:sequenceFlow id="Flow11" sourceRef="Reject" targetRef="EndFail" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_ADS">
+    <bpmndi:BPMNPlane id="Plane_ADS" bpmnElement="Simulation">
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start">
+        <dc:Bounds x="40" y="152" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Select_di" bpmnElement="Select">
+        <dc:Bounds x="110" y="130" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Input_di" bpmnElement="Input">
+        <dc:Bounds x="280" y="130" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Check_di" bpmnElement="Check">
+        <dc:Bounds x="470" y="130" width="145" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gate_di" bpmnElement="Gate">
+        <dc:Bounds x="655" y="145" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Before_di" bpmnElement="Before">
+        <dc:Bounds x="750" y="130" width="135" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Apply_di" bpmnElement="Apply">
+        <dc:Bounds x="925" y="130" width="155" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="After_di" bpmnElement="After">
+        <dc:Bounds x="1120" y="130" width="135" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Save_di" bpmnElement="Save">
+        <dc:Bounds x="1295" y="130" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Show_di" bpmnElement="Show">
+        <dc:Bounds x="1485" y="130" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_di" bpmnElement="End">
+        <dc:Bounds x="1670" y="152" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Reject_di" bpmnElement="Reject">
+        <dc:Bounds x="625" y="290" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndFail_di" bpmnElement="EndFail">
+        <dc:Bounds x="825" y="312" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow0_di" bpmnElement="Flow0">
+        <di:waypoint x="76" y="170.0" />
+        <di:waypoint x="110" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow1_di" bpmnElement="Flow1">
+        <di:waypoint x="240" y="170.0" />
+        <di:waypoint x="280" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow2_di" bpmnElement="Flow2">
+        <di:waypoint x="430" y="170.0" />
+        <di:waypoint x="470" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow3_di" bpmnElement="Flow3">
+        <di:waypoint x="615" y="170.0" />
+        <di:waypoint x="655" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow4_di" bpmnElement="Flow4">
+        <di:waypoint x="705" y="170.0" />
+        <di:waypoint x="750" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow5_di" bpmnElement="Flow5">
+        <di:waypoint x="885" y="170.0" />
+        <di:waypoint x="925" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow6_di" bpmnElement="Flow6">
+        <di:waypoint x="1080" y="170.0" />
+        <di:waypoint x="1120" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow7_di" bpmnElement="Flow7">
+        <di:waypoint x="1255" y="170.0" />
+        <di:waypoint x="1295" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow8_di" bpmnElement="Flow8">
+        <di:waypoint x="1445" y="170.0" />
+        <di:waypoint x="1485" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow9_di" bpmnElement="Flow9">
+        <di:waypoint x="1625" y="170.0" />
+        <di:waypoint x="1670" y="170.0" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow10_di" bpmnElement="Flow10">
+        <di:waypoint x="680.0" y="195" />
+        <di:waypoint x="680.0" y="270" />
+        <di:waypoint x="700.0" y="270" />
+        <di:waypoint x="700.0" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow11_di" bpmnElement="Flow11">
+        <di:waypoint x="775" y="330.0" />
+        <di:waypoint x="825" y="330.0" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,262 @@
+{
+  "sourceRows": 26019,
+  "imported": 26003,
+  "duplicateLines": [
+    17796,
+    17801,
+    17805
+  ],
+  "rejected": [
+    {
+      "line": 3921,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "CEFORGEP",
+        "Unidade de execução": "Seminário e Projeto (Forgep)",
+        "Turno": "SeP_(F)TP02",
+        "Turma": "24ºEdição FORGEP",
+        "Inscritos no turno": "22",
+        "Dia da Semana": "Qua",
+        "Início": "15:00:00",
+        "Fim": "18:00:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 6495,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "DHESD",
+        "Unidade de execução": "Seminário em Estudos de Segurança e Defesa (2020)",
+        "Turno": "03963S01",
+        "Turma": "DHESDA1",
+        "Inscritos no turno": "6",
+        "Dia da Semana": "Qui",
+        "Início": "18:00:00",
+        "Fim": "20:00:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 8259,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "MEEC",
+        "Unidade de execução": "Economia da Empresa e Estratégia Empresarial",
+        "Turno": "01158TP01",
+        "Turma": "MEECA1",
+        "Inscritos no turno": "37",
+        "Dia da Semana": "Sex",
+        "Início": "18:00:00",
+        "Fim": "20:00:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 17794,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "DP, DPSL",
+        "Unidade de execução": "Tese em Psicologia (0 Ects)",
+        "Turno": "03945S01",
+        "Turma": "LISPC1, LISPB1, DP-D1, DP-C1, DP-B1",
+        "Inscritos no turno": "7",
+        "Dia da Semana": "Ter",
+        "Início": "15:30:00",
+        "Fim": "16:30:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 17795,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "DP, DPSL",
+        "Unidade de execução": "Tese em Psicologia (0 Ects)",
+        "Turno": "03945S01",
+        "Turma": "LISPC1, LISPB1, DP-D1, DP-C1, DP-B1",
+        "Inscritos no turno": "7",
+        "Dia da Semana": "Ter",
+        "Início": "17:30:00",
+        "Fim": "18:30:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 17797,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "DP, DPSL",
+        "Unidade de execução": "Tese em Psicologia (0 Ects)",
+        "Turno": "03945S01",
+        "Turma": "LISPC1, LISPB1, DP-D1, DP-C1, DP-B1",
+        "Inscritos no turno": "7",
+        "Dia da Semana": "Ter",
+        "Início": "16:30:00",
+        "Fim": "17:30:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 17799,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "DP, DPSL",
+        "Unidade de execução": "Tese em Psicologia (0 Ects)",
+        "Turno": "03945S01",
+        "Turma": "LISPC1, LISPB1, DP-D1, DP-C1, DP-B1",
+        "Inscritos no turno": "7",
+        "Dia da Semana": "Ter",
+        "Início": "13:30:00",
+        "Fim": "15:30:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 17802,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "DP, DPSL",
+        "Unidade de execução": "Tese em Psicologia (0 Ects)",
+        "Turno": "03945S01",
+        "Turma": "LISPC1, LISPB1, DP-D1, DP-C1, DP-B1",
+        "Inscritos no turno": "7",
+        "Dia da Semana": "Ter",
+        "Início": "14:30:00",
+        "Fim": "15:30:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 18692,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "MF",
+        "Unidade de execução": "Seminário de Projecto em Finanças",
+        "Turno": "02036S01",
+        "Turma": "MF-B1",
+        "Inscritos no turno": "42",
+        "Dia da Semana": "Seg",
+        "Início": "19:00:00",
+        "Fim": "20:30:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 18693,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "MF",
+        "Unidade de execução": "Seminário de Projecto em Finanças",
+        "Turno": "02036S01",
+        "Turma": "MF-B1",
+        "Inscritos no turno": "42",
+        "Dia da Semana": "Seg",
+        "Início": "20:30:00",
+        "Fim": "22:00:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 19939,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "DPAGE",
+        "Unidade de execução": "Tese em Políticas de Administração e Gestão Escolar (0 Ects)",
+        "Turno": "TPAGE_(0)S01",
+        "Turma": "DPAGEB1, DPAGEC1",
+        "Inscritos no turno": "6",
+        "Dia da Semana": "Qui",
+        "Início": "18:00:00",
+        "Fim": "20:30:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 19940,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "DPAGE",
+        "Unidade de execução": "Tese em Políticas de Administração e Gestão Escolar (0 Ects)",
+        "Turno": "TPAGE_(0)S01",
+        "Turma": "DPAGEB1, DPAGEC1",
+        "Inscritos no turno": "6",
+        "Dia da Semana": "Qui",
+        "Início": "18:00:00",
+        "Fim": "20:00:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    },
+    {
+      "line": 23081,
+      "reason": "Data/hora desconhecida ou inválida",
+      "row": {
+        "Curso": "CEFORGEP",
+        "Unidade de execução": "Processos e Serviços (Forgep)",
+        "Turno": "P_e_S_(F)TP02",
+        "Turma": "24ºEdição FORGEP",
+        "Inscritos no turno": "21",
+        "Dia da Semana": "Qui",
+        "Início": "14:00:00",
+        "Fim": "16:00:00",
+        "Dia": "",
+        "Características da sala pedida para a aula": "",
+        "Sala da aula": "",
+        "Lotação": "",
+        "Características reais da sala": ""
+      }
+    }
+  ],
+  "unmatchedRooms": {
+    "0S08": 55
+  },
+  "professorsProvided": false
+}

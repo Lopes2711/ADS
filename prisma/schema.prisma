@@ -39,6 +39,8 @@ model Schedule {
 
   lessons     Lesson[]
   violations  Violation[]
+  parentId String?
+  changes ScheduleChange[]
 }
 
 // ------------------------------------------------------
@@ -146,9 +148,16 @@ model Lesson {
   professor          Professor?  @relation(fields: [professorId], references: [id])
   professorId        String?     // Opcional/Mutável para mudanças adhoc (Requisito 8)
 
+  sourceKey String?
+  sourceRoom String?
+  enrolled Int?
+  requirement String?
+  groups String?
+  degreeSource String?
   // Violações associadas a esta aula
   violations         Violation[] @relation("MainLessonViolations")
   relatedViolations  Violation[] @relation("RelatedLessonViolations")
+  @@index([scheduleId, startTime])
 }
 
 // ------------------------------------------------------
@@ -184,4 +193,15 @@ model Violation {
   // Aula secundária envolvida no conflito (se aplicável)
   relatedLesson    Lesson?   @relation("RelatedLessonViolations", fields: [relatedLessonId], references: [id], onDelete: SetNull)
   relatedLessonId  String?
+}
+model ScheduleChange {
+ id String @id @default(uuid())
+ scheduleId String
+ schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+ kind String
+ detail String
+ beforeJson String
+ afterJson String
+ policyJson String
+ createdAt DateTime @default(now())
 }
