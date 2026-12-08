@@ -1,5 +1,5 @@
 import type { AdsRepository, ChangeScheduleCommand, UpdateRuleCommand } from './ports/ads-repository';
-import type { Mode, Query, WorkspaceView } from './contracts/workspace';
+import type { Mode, Query, ScheduleComparisonView, WorkspaceView } from './contracts/workspace';
 import type { AcademicCalendar } from '@/domain/scheduling';
 
 export class AdsService {
@@ -7,6 +7,10 @@ export class AdsService {
 
   workspace(mode: Mode, query: Query): Promise<WorkspaceView> {
     return this.repository.getWorkspace(mode, query);
+  }
+
+  compareSchedules(leftId?: string, rightId?: string): Promise<ScheduleComparisonView> {
+    return this.repository.compareSchedules(leftId, rightId);
   }
 
   change(command: ChangeScheduleCommand): Promise<string> {
