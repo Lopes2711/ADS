@@ -1,138 +1,116 @@
-# ADS - User Directory App
+# ADS — Gestão de Horários do ISCTE
 
-A full-stack web application built with **Next.js 16** (App Router), **React 19**, **Tailwind CSS**, and **Prisma ORM** with **SQLite**.
+Aplicação web para a UC **Arquitetura e Desenho de Software** (Projeto 1). Implementa os pontos **2**, **4** e **8** do enunciado:
 
----
+| Ponto | O que faz | Onde |
+|---|---|---|
+| **2** | Transforma os CSV num modelo relacional (SQLite), valida o horário contra regras configuráveis e mostra as violações | `/importar`, `/regras`, `/horarios` |
+| **4** | Sugere salas para as aulas, segundo inscritos, característica pedida e disponibilidade | `/alocacao` |
+| **8** | Simula mudanças ad hoc (desdobrar turno, trocar docente), mostra o impacto de cada uma e guarda-as como cenário | `/mudancas` |
 
-## 🚀 Getting Started for New Team Members
-
-Welcome to the team! Follow this step-by-step guide to get the project running locally on your machine for the first time.
-
-### 1. Prerequisites
-
-Make sure you have the following installed on your machine:
-
-- **Node.js**: `v20.x` or later (LTS recommended) — verify with `node -v`
-- **npm**: `v10.x` or later (bundled with Node.js) — verify with `npm -v`
-- **Git**
+**Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Prisma 5 + SQLite, Server Actions.
 
 ---
 
-### 2. First-Time Setup Instructions
+## Arranque rápido
 
-#### Step 1: Clone the repository
+**Pré-requisitos:** Node.js 20 ou superior, npm e Git.
+
 ```bash
-git clone <repository-url>
+git clone https://github.com/Lopes2711/ADS.git
 cd ADS
-```
-
-#### Step 2: Install dependencies
-Install project dependencies using `npm`:
-```bash
 npm install
-```
-> **Note:** A `postinstall` script runs automatically (`prisma skills sync`), which synchronizes agent/assistant skills configured in `prisma.config.ts`.
-
-#### Step 3: Configure Environment Variables
-Copy the template `.env.example` file to create your local `.env`:
-```bash
-cp .env.example .env
-```
-By default, the `.env` file uses a local SQLite database:
-```env
-DATABASE_URL="file:./dev.db"
-```
-*(No external database service or cloud credentials required for local development!)*
-
-#### Step 4: Initialize the Database
-Run Prisma migrations to set up the local SQLite database and generate the Prisma Client:
-```bash
-npx prisma migrate dev
-```
-This command will:
-- Create the local SQLite database file (`prisma/dev.db`) if it doesn't already exist.
-- Apply all existing database migrations located in `prisma/migrations/`.
-- Generate the latest type-safe `@prisma/client`.
-
-#### Step 5: Start the Development Server
-```bash
-npm run dev
+cp .env.example .env     # DATABASE_URL="file:./dev.db"
+npm run setup            # cria a base de dados e importa os CSV da pasta data/
+npm run dev              # http://localhost:3000
 ```
 
-#### Step 6: Access the App
-Open your browser and navigate to:
-👉 **[http://localhost:3000](http://localhost:3000)**
+Os ficheiros de exemplo estão em **`data/`** (`HorarioDeExemplo.csv` e `ClassroomsCatalog.csv`). `npm run setup` aplica as migrações e importa-os, avaliando logo as regras. Também podes importar na aplicação, em **/importar**: com o botão dos ficheiros de exemplo ou carregando outros CSV com o mesmo formato. A importação **substitui** UCs, turnos, salas, aulas e horários existentes, e mantém as regras e os utilizadores.
 
-You should see the User Directory interface where you can create and view users.
+Só queres ver a aplicação com poucos dados? `npm run seed` cria um conjunto de demonstração pequeno, com docentes.
 
----
+## Scripts
 
-## 🛠️ Available Scripts
+| Comando | Descrição |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` / `npm run start` | Build e execução de produção |
+| `npm run lint` | ESLint |
+| `npm run setup` | Aplica as migrações e importa `data/` |
+| `npm run import:csv [-- <horario.csv> <salas.csv>]` | Importa os CSV (por omissão, `data/`) |
+| `npm run seed` | Dados de demonstração pequenos |
+| `npm run verify:data [-- <horario.csv> <salas.csv>]` | Valida importação, regras, salas e simulação **sem base de dados** |
+| `npm test` | Todos os testes do núcleo (`test:rules` e `test:scenarios`) |
+| `npm run typecheck` | Verificação de tipos (TypeScript) |
+| `npx prisma studio` | Interface gráfica da base de dados |
+| `npx prisma migrate dev` | Aplica migrações pendentes |
 
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Starts the Next.js development server with Turbopack at `http://localhost:3000` |
-| `npm run build` | Builds the application for production |
-| `npm run start` | Runs the compiled production build |
-| `npm run lint` | Runs ESLint to check for code quality and style issues |
-| `npx prisma studio` | Opens an interactive web GUI at `http://localhost:5555` to inspect and edit database records |
-| `npx prisma migrate dev` | Applies new or pending database migrations and updates Prisma Client |
-| `npx prisma generate` | Regenerates Prisma Client types (useful after schema updates) |
+## Arquitetura
 
----
+O núcleo é feito de **funções puras**, sem acesso à base de dados. Recebem listas de aulas em memória (`LessonRecord[]`) e devolvem resultados. Por isso são rápidas (26 mil aulas em ~0,1 s), fáceis de testar, e a base de dados fica só para persistência.
 
-## 📂 Project Structure
-
-```text
-ADS/
-├── prisma/
-│   ├── migrations/        # SQL migration history
-│   ├── dev.db             # Local SQLite database (generated, git-ignored)
-│   └── schema.prisma      # Prisma schema definition (User model, SQLite datasource)
-├── src/
-│   ├── app/
-│   │   ├── actions.ts     # Next.js Server Actions (e.g., createUser)
-│   │   ├── globals.css    # Tailwind CSS and global styling
-│   │   ├── layout.tsx     # Root layout component
-│   │   └── page.tsx       # Main page: User directory list & creation form
-│   └── lib/
-│       └── prisma.ts      # Singleton PrismaClient instance
-├── .env.example           # Sample environment variable template
-├── prisma.config.ts       # Prisma CLI configuration & agent skills sync
-├── package.json           # Project dependencies and npm scripts
-└── tsconfig.json          # TypeScript compiler configuration
+```
+src/lib/
+├── csv.ts                    parser CSV (BOM, CRLF, aspas)
+├── importer/
+│   ├── normalize.ts          CSV → modelo (pura)
+│   └── persist.ts            grava o modelo na BD (Prisma)
+├── timetable/                ← núcleo, sem Prisma
+│   ├── types.ts              LessonRecord, RuleDefinition, relatórios
+│   ├── rules.ts              REGISTO DE REGRAS
+│   ├── engine.ts             avaliação de um horário
+│   ├── overlaps.ts           deteção de sobreposições em O(n log n)
+│   ├── roomAllocation.ts     sugestão de salas (ponto 4)
+│   └── scenario.ts           mudanças ad hoc e impacto (ponto 8)
+├── ruleEngine.ts             liga o motor à BD (carrega aulas, grava violações)
+└── scheduleData.ts           horário principal e salas
+src/app/actions.ts            Server Actions (importar, editar regras, sugerir salas, simular, guardar cenário)
+data/                         CSV de exemplo (horário e catálogo de salas)
+scripts/                      importação, validação sem BD e testes
 ```
 
----
+### Ponto 2 — Regras evolutivas
 
-## 🏗️ Tech Stack
+As regras vivem no registo `src/lib/timetable/rules.ts`. **Para acrescentar uma regra, acrescenta um objeto à lista `RULES`.** Na primeira avaliação a regra é criada na tabela `Rule`, onde fica editável, sem mexer no código, na página **/regras**:
 
-- **Framework**: [Next.js 16](https://nextjs.org/) (App Router, Turbopack)
-- **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **UI & Styling**: [React 19](https://react.dev/), [Tailwind CSS v4](https://tailwindcss.com/)
-- **Database & ORM**: [SQLite](https://www.sqlite.org/) with [Prisma ORM](https://www.prisma.io/)
-- **Data Flow**: Next.js Server Actions (`'use server'`) with `revalidatePath`
+- `isActive` — ativar ou desativar;
+- `severity` — `ERRO` ou `AVISO`;
+- `weight` — peso na penalização do horário (menor penalização = melhor horário);
+- `parameters` — JSON (por exemplo `{"maxDurationMinutes": 180, "maxGapMinutes": 0}`).
 
----
+| Código | Regra | Severidade |
+|---|---|---|
+| `MAX_3H_CONSECUTIVAS` | Aulas seguidas da mesma UC e turma, no mesmo dia, com duração total acima do limite (3 h) | Erro |
+| `PROFESSOR_OVERLAP` | Docente com duas aulas em simultâneo | Erro |
+| `SHIFT_OVERLAP` | Turno com aulas sobrepostas | Erro |
+| `ROOM_OVERLAP` | Sala atribuída a duas aulas em simultâneo | Erro |
+| `ROOM_CAPACITY` | Lotação da sala inferior aos inscritos | Erro |
+| `TURMA_OVERLAP` | Aulas de turnos diferentes da mesma turma em simultâneo | Aviso |
+| `ROOM_TYPE` | Sala sem a característica pedida pela aula | Aviso |
+| `MISSING_ROOM` | Aula que precisa de sala e não a tem | Aviso |
 
-## ❓ Troubleshooting & FAQs
+### Ponto 4 — Sugestão de salas
 
-### Prisma Client Type Mismatches or "PrismaClientInitializationError"
-If you encounter issues where Prisma types appear missing or stale:
-```bash
-npx prisma generate
-```
+Restrições obrigatórias: lotação ≥ inscritos, sala com a característica pedida e sala livre no intervalo da aula. Critérios de qualidade, com pesos configuráveis em `DEFAULT_WEIGHTS` (podem ser calibrados com AHP): menor desperdício de lugares, evitar salas com muitas características e manter a mesma sala para o mesmo turno.
 
-### Resetting the Database
-To reset your local development database to a clean state with fresh migrations:
-```bash
-npx prisma migrate reset
-```
-*(Warning: This will clear all data in your local `dev.db` file.)*
+O algoritmo é uma heurística gananciosa que trata primeiro as aulas com menos salas possíveis. Há dois modos: só aulas **sem sala**, ou **re-planear** todas.
 
-### Port 3000 is Already in Use
-If port 3000 is occupied by another service:
-```bash
-npm run dev -- -p 3001
-```
-Then visit `http://localhost:3001`.
+### Ponto 8 — Mudanças ad hoc e cenários
+
+As mudanças são aplicadas **em memória** a uma cópia do horário. Depois de cada mudança o horário é reavaliado, e o impacto é a diferença de violações face ao estado anterior (por regra, introduzidas e resolvidas, e variação da penalização). O horário principal só muda se o utilizador **guardar como cenário**, que cria um novo `Schedule` com as aulas e os turnos resultantes (desdobramentos criam turnos filhos com `parentShiftId`).
+
+## Modelo de dados (Prisma)
+
+`Schedule` → `Lesson` → `Shift` → `Course`; `Lesson` → `Room` ↔ `RoomFeature`; `Lesson` → `Professor`; `Rule` e `Violation` (por `scheduleId`). O `Shift` guarda `enrolledStudents`, `roomTypeReq`, `needsRoom`, `classGroup` (turma) e `parentShiftId` (desdobramentos).
+
+## Notas sobre os dados de exemplo
+
+- Os CSV estão em `data/` (formato: separador `;`, UTF-8).
+- O CSV do horário **não tem docentes**; as regras de docente só atuam depois de atribuir docentes (pontos de mudança ad hoc).
+- A lotação do CSV do horário difere da capacidade do catálogo em cerca de metade das linhas; a aplicação usa a capacidade do **catálogo**.
+- Linhas sem data são ignoradas, e salas que só aparecem no horário (por exemplo `0S08`) são criadas a partir dele.
+- Quando as aulas de um turno pedem características diferentes, guarda-se a mais frequente.
+
+## Trabalho em equipa
+
+Usamos o Trello para gerir tarefas. Cada alteração deve ir numa **branch** própria (`feat/...`) e ser integrada por pull request.

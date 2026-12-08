@@ -1,5 +1,5 @@
 import { prisma } from './prisma';
-import { evaluateScheduleRules } from './ruleEngine';
+import { ensureDefaultRules, evaluateScheduleRules } from './ruleEngine';
 
 export async function seedDatabase() {
   // Limpar tabelas por ordem para evitar conflitos de FK
@@ -10,44 +10,10 @@ export async function seedDatabase() {
   await prisma.course.deleteMany({});
   await prisma.professor.deleteMany({});
   await prisma.room.deleteMany({});
-  await prisma.rule.deleteMany({});
+  await prisma.roomFeature.deleteMany({});
 
-  // 1. Criar Regras de Negócio (Requisito 2)
-  await prisma.rule.createMany({
-    data: [
-      {
-        code: 'MAX_3H_CONSECUTIVAS',
-        name: 'Duração Máxima de 3 Horas Consecutivas',
-        description: 'Não devem existir blocos de aulas da mesma UC com duração superior a 3 horas no mesmo dia.',
-        isActive: true,
-        parameters: JSON.stringify({ maxDurationMinutes: 180 }),
-      },
-      {
-        code: 'PROFESSOR_OVERLAP',
-        name: 'Sem Sobreposição de Docentes',
-        description: 'Um professor não pode lecionar duas aulas no mesmo intervalo de tempo.',
-        isActive: true,
-      },
-      {
-        code: 'SHIFT_OVERLAP',
-        name: 'Sem Sobreposição de Turnos',
-        description: 'Uma turma/turno não pode ter aulas coincidentes no mesmo horário.',
-        isActive: true,
-      },
-      {
-        code: 'ROOM_CAPACITY',
-        name: 'Lotação Suficiente da Sala',
-        description: 'A lotação da sala alocada deve ser igual ou superior ao número de alunos inscritos no turno.',
-        isActive: true,
-      },
-      {
-        code: 'ROOM_TYPE',
-        name: 'Conformidade do Tipo de Sala',
-        description: 'O tipo de sala (ex: Laboratório, Anfiteatro, Normal) deve coincidir com os requisitos pedagógicos do turno.',
-        isActive: true,
-      },
-    ],
-  });
+  // 1. Regras de negócio: vêm do registo em timetable/rules.ts (Requisito 2)
+  await ensureDefaultRules();
 
   // 2. Criar Horário principal (Schedule)
   const schedule = await prisma.schedule.create({
@@ -58,7 +24,7 @@ export async function seedDatabase() {
   const roomLab1 = await prisma.room.create({
     data: { name: 'Lab 1.10 (Informática)', capacity: 36, type: 'Laboratório' },
   });
-  const roomLab2 = await prisma.room.create({
+  await prisma.room.create({
     data: { name: 'Lab 2.05 (Multimédia)', capacity: 40, type: 'Laboratório' },
   });
   const roomNormal1 = await prisma.room.create({

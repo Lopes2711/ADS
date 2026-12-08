@@ -85,7 +85,9 @@ model Shift {
   name             String        // Ex: "PL1", "PL1A"
   type             String?       // Ex: "T", "TP", "PL"
   enrolledStudents Int           // Requisito 4: Número de estudantes inscritos
-  roomTypeReq      String?       // Requisito 4: Tipo de sala exigida (Ex: "Laboratório")
+  roomTypeReq      String?       // Requisito 4: Característica de sala pedida (ex: "Laboratório de Informática")
+  needsRoom        Boolean       @default(true) // false quando o turno "Não necessita de sala"
+  classGroup       String?       // Turma a que o turno pertence (ex: "MEA1")
 
   course           Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
   courseId         String
@@ -108,8 +110,9 @@ model Room {
   id          String        @id @default(uuid())
   name        String        @unique // Ex: "C1.03", "Auditório C"
   building    String?       // Ex: "Edifício 1"
-  capacity    Int           // Requisito 4: Lotação da sala
-  type        String        // Ex: "Normal", "Laboratório", "Anfiteatro"
+  capacity    Int           // Requisito 4: Lotação da sala (capacidade normal)
+  capacityExam Int          @default(0) // Capacidade em época de exame
+  type        String        // Tipo principal derivado das características (ex: "Laboratório", "Anfiteatro")
 
   features    RoomFeature[] @relation("RoomFeatures")
   lessons     Lesson[]
@@ -149,6 +152,9 @@ model Lesson {
   // Violações associadas a esta aula
   violations         Violation[] @relation("MainLessonViolations")
   relatedViolations  Violation[] @relation("RelatedLessonViolations")
+
+  @@index([scheduleId])
+  @@index([scheduleId, date])
 }
 
 // ------------------------------------------------------
@@ -161,6 +167,7 @@ model Rule {
   description String
   isActive    Boolean  @default(true)
   severity    String   @default("ERRO") // "ERRO" ou "AVISO"
+  weight      Int      @default(1) // Peso na penalização total do horário (qualidade)
 
   // Configurações em JSON (Ex: '{"maxDurationMinutes": 180}')
   parameters  String?  
@@ -184,4 +191,6 @@ model Violation {
   // Aula secundária envolvida no conflito (se aplicável)
   relatedLesson    Lesson?   @relation("RelatedLessonViolations", fields: [relatedLessonId], references: [id], onDelete: SetNull)
   relatedLessonId  String?
+
+  @@index([scheduleId, ruleCode])
 }

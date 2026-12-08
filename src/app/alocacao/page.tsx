@@ -1,112 +1,81 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
+import { getMainSchedule } from '@/lib/scheduleData';
+import { RoomSuggester } from '@/components/RoomSuggester';
 
 // @next-codemod-ignore
 export const instant = false;
 
+const ROOM_RULES = ['ROOM_CAPACITY', 'ROOM_TYPE', 'MISSING_ROOM', 'ROOM_OVERLAP'];
 
 export default async function AlocacaoPage() {
-  const [lessons, rooms] = await Promise.all([
-    prisma.lesson.findMany({
-      include: {
-        shift: { include: { course: true } },
-        room: true,
-        professor: true,
-      },
-      orderBy: { startTime: 'asc' },
-    }),
-    prisma.room.findMany({
-      orderBy: { capacity: 'desc' },
+  const schedule = await getMainSchedule();
+  const scheduleId = schedule?.id ?? '';
+
+  const [rooms, totalLessons, withoutRoom, byRule, problems] = await Promise.all([
+    prisma.room.count(),
+    prisma.lesson.count({ where: { scheduleId } }),
+    prisma.lesson.count({ where: { scheduleId, roomId: null, shift: { needsRoom: true } } }),
+    prisma.violation.groupBy({ by: ['ruleCode'], where: { scheduleId, ruleCode: { in: ROOM_RULES } }, _count: true }),
+    prisma.violation.findMany({
+      where: { scheduleId, ruleCode: { in: ['ROOM_CAPACITY', 'ROOM_TYPE', 'ROOM_OVERLAP'] } },
+      take: 100,
+      orderBy: { ruleCode: 'asc' },
+      include: { lesson: { include: { shift: { include: { course: true } }, room: true } } },
     }),
   ]);
+  const count = (code: string) => byRule.find((r) => r.ruleCode === code)?._count ?? 0;
 
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Alocação de Salas</h1>
-          <p className="text-slate-500 text-sm mt-1">Requisito 4 — Cruzamento de requisitos pedagógicos e salas disponíveis</p>
+          <p className="text-slate-500 text-sm mt-1">Requisito 4 — Sugestão de salas segundo inscritos, características pedidas e disponibilidade</p>
         </div>
         <Link href="/" className="text-sm text-blue-600 hover:underline">&larr; Voltar ao Início</Link>
       </div>
 
-      {/* Salas do Campus */}
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">Salas Cadastradas ({rooms.length})</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {rooms.map((room) => (
-            <div key={room.id} className="bg-white border border-slate-200 rounded-lg p-3">
-              <div className="font-semibold text-slate-900 text-sm">{room.name}</div>
-              <div className="text-xs text-slate-500 mt-1">
-                Lotação: <span className="font-medium text-slate-700">{room.capacity}</span> lugares
-              </div>
-              <div className="text-xs text-blue-600 mt-0.5">{room.type}</div>
-            </div>
-          ))}
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+        {[
+          ['Salas', rooms, ''],
+          ['Aulas', totalLessons, ''],
+          ['Sem sala', withoutRoom, 'text-amber-700'],
+          ['Sobrelotadas', count('ROOM_CAPACITY'), 'text-rose-600'],
+          ['Característica em falta', count('ROOM_TYPE'), 'text-amber-700'],
+        ].map(([label, value, tone]) => (
+          <div key={String(label)} className="p-3 bg-white rounded border border-slate-200">
+            <div className={`text-2xl font-bold text-slate-900 ${tone}`}>{value}</div>
+            <div className="text-xs text-slate-500 mt-1 uppercase font-medium">{label}</div>
+          </div>
+        ))}
       </div>
 
-      {/* Estado da Alocação por Aula */}
+      <RoomSuggester />
+
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">Aulas e Alocação de Sala ({lessons.length})</h2>
-        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <h2 className="text-lg font-semibold text-slate-900">Problemas de sala detetados (primeiros {problems.length})</h2>
+        <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
               <tr>
                 <th className="px-4 py-3">Aula / Turno</th>
                 <th className="px-4 py-3">Inscritos</th>
-                <th className="px-4 py-3">Tipo Exigido</th>
-                <th className="px-4 py-3">Sala Atribuída</th>
-                <th className="px-4 py-3">Lotação Sala</th>
-                <th className="px-4 py-3">Estado</th>
+                <th className="px-4 py-3">Pedido</th>
+                <th className="px-4 py-3">Sala</th>
+                <th className="px-4 py-3">Problema</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {lessons.map((lesson) => {
-                const enrolled = lesson.shift.enrolledStudents;
-                const reqType = lesson.shift.roomTypeReq;
-                const room = lesson.room;
-
-                const isCapacityOk = room ? room.capacity >= enrolled : false;
-                const isTypeOk = room && reqType ? room.type.toLowerCase() === reqType.toLowerCase() : true;
-
-                return (
-                  <tr key={lesson.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-medium text-slate-800">
-                      {lesson.shift.course.acronym} — {lesson.shift.name}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{enrolled} alunos</td>
-                    <td className="px-4 py-3 text-slate-600">{reqType || 'Qualquer'}</td>
-                    <td className="px-4 py-3">
-                      {room ? (
-                        <span className="font-medium text-slate-900">{room.name} ({room.type})</span>
-                      ) : (
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
-                          Sem sala
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      {room ? (
-                        <span className={isCapacityOk ? 'text-emerald-700' : 'text-rose-600 font-semibold'}>
-                          {room.capacity} lugares
-                        </span>
-                      ) : '-'}
-                    </td>
-                    <td className="px-4 py-3">
-                      {!room ? (
-                        <span className="text-xs font-semibold text-amber-700">Pendente</span>
-                      ) : !isCapacityOk ? (
-                        <span className="text-xs font-semibold text-rose-600">Sobrelotada</span>
-                      ) : !isTypeOk ? (
-                        <span className="text-xs font-semibold text-amber-600">Tipo Inadequado</span>
-                      ) : (
-                        <span className="text-xs font-semibold text-emerald-700">OK</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {problems.map((v) => (
+                <tr key={v.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-3 font-medium text-slate-800">{v.lesson.shift.course.acronym} — {v.lesson.shift.name}</td>
+                  <td className="px-4 py-3">{v.lesson.shift.enrolledStudents}</td>
+                  <td className="px-4 py-3 text-slate-600">{v.lesson.shift.roomTypeReq ?? 'Qualquer'}</td>
+                  <td className="px-4 py-3">{v.lesson.room ? `${v.lesson.room.name} (${v.lesson.room.capacity} lugares)` : '—'}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{v.description}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

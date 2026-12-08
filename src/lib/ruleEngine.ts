@@ -1,209 +1,168 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { RULES } from './timetable/rules';
+import { evaluateLessons } from './timetable/engine';
+import type { LessonRecord, RuleConfig, Severity } from './timetable/types';
 
 export interface EvaluationResult {
   totalLessons: number;
   totalViolations: number;
   errorsCount: number;
   warningsCount: number;
+  penalty: number;
+  byRule: Record<string, { count: number; penalty: number }>;
   violations: {
     lessonId: string;
     courseAcronym: string;
     shiftName: string;
     ruleCode: string;
     description: string;
-    severity: 'ERRO' | 'AVISO';
+    severity: Severity;
   }[];
 }
 
 /**
- * Motor de Validação de Regras de Horários (Requisito 2 & 8)
- * Avalia o horário atual face às regras ativas na base de dados.
+ * Garante que todas as regras registadas em `timetable/rules.ts` existem na BD.
+ * Não sobrescreve regras já existentes (parâmetros/pesos editados pelo utilizador).
  */
-export async function evaluateScheduleRules(): Promise<EvaluationResult> {
-  const activeRules = await prisma.rule.findMany({
-    where: { isActive: true },
+export async function ensureDefaultRules(): Promise<void> {
+  const existing = await prisma.rule.findMany({ select: { code: true } });
+  const have = new Set(existing.map((r) => r.code));
+  const missing = RULES.filter((r) => !have.has(r.code));
+  if (missing.length === 0) return;
+  await prisma.rule.createMany({
+    data: missing.map((r) => ({
+      code: r.code,
+      name: r.name,
+      description: r.description,
+      isActive: true,
+      severity: r.defaultSeverity,
+      weight: r.defaultWeight,
+      parameters: JSON.stringify(r.defaultParams),
+    })),
   });
+}
 
-  const ruleMap = new Map(activeRules.map((r) => [r.code, r]));
+function parseParams(raw: string | null): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const p = JSON.parse(raw);
+    return p && typeof p === 'object' ? p : {};
+  } catch {
+    return {};
+  }
+}
 
+export async function loadRuleConfigs(): Promise<RuleConfig[]> {
+  const rules = await prisma.rule.findMany();
+  return rules.map((r) => ({
+    code: r.code,
+    isActive: r.isActive,
+    severity: r.severity === 'AVISO' ? 'AVISO' : 'ERRO',
+    weight: r.weight,
+    params: parseParams(r.parameters),
+  }));
+}
+
+export async function loadLessonRecords(scheduleId: string): Promise<LessonRecord[]> {
   const lessons = await prisma.lesson.findMany({
-    include: {
+    where: { scheduleId },
+    select: {
+      id: true, startTime: true, endTime: true, shiftId: true, roomId: true, professorId: true,
       shift: {
-        include: {
-          course: true,
+        select: {
+          name: true, type: true, parentShiftId: true, enrolledStudents: true, roomTypeReq: true, needsRoom: true, classGroup: true, courseId: true,
+          course: { select: { acronym: true } },
         },
       },
-      room: true,
-      professor: true,
-    },
-    orderBy: {
-      startTime: 'asc',
+      room: { select: { name: true, capacity: true, type: true, features: { select: { name: true } } } },
+      professor: { select: { name: true } },
     },
   });
 
-  // Limpa violações anteriores na BD antes de reavaliar
-  await prisma.violation.deleteMany({});
+  return lessons.map((l) => ({
+    id: l.id,
+    courseId: l.shift.courseId,
+    courseAcronym: l.shift.course.acronym,
+    shiftId: l.shiftId,
+    shiftName: l.shift.name,
+    classGroup: l.shift.classGroup,
+    shiftType: l.shift.type,
+    parentShiftId: l.shift.parentShiftId,
+    enrolled: l.shift.enrolledStudents,
+    requestedFeature: l.shift.roomTypeReq,
+    needsRoom: l.shift.needsRoom,
+    roomId: l.roomId,
+    roomName: l.room?.name ?? null,
+    roomCapacity: l.room?.capacity ?? null,
+    roomType: l.room?.type ?? null,
+    roomFeatures: l.room?.features.map((f) => f.name) ?? [],
+    professorId: l.professorId,
+    professorName: l.professor?.name ?? null,
+    start: l.startTime.getTime(),
+    end: l.endTime.getTime(),
+    dayKey: l.startTime.getFullYear() * 10000 + (l.startTime.getMonth() + 1) * 100 + l.startTime.getDate(),
+  }));
+}
 
-  const violationsToInsert: {
-    lessonId: string;
-    ruleCode: string;
-    description: string;
-    severity: 'ERRO' | 'AVISO';
-    courseAcronym: string;
-    shiftName: string;
-  }[] = [];
+/**
+ * Motor de validação de regras (Requisitos 2 e 8).
+ * Carrega o horário, avalia-o com o motor puro (`timetable/engine`) e grava as
+ * violações desse horário. Sem `scheduleId` usa o horário principal.
+ */
+export async function evaluateScheduleRules(scheduleId?: string): Promise<EvaluationResult> {
+  await ensureDefaultRules();
 
-  for (let i = 0; i < lessons.length; i++) {
-    const l1 = lessons[i];
-    const durationMinutes = (l1.endTime.getTime() - l1.startTime.getTime()) / (1000 * 60);
+  const schedule = scheduleId
+    ? await prisma.schedule.findUnique({ where: { id: scheduleId } })
+    : ((await prisma.schedule.findFirst({ where: { isMain: true } })) ?? (await prisma.schedule.findFirst()));
 
-    // REGRA 1: Duração máxima de 3 horas (180 min) da mesma UC
-    if (ruleMap.has('MAX_3H_CONSECUTIVAS')) {
-      const rule = ruleMap.get('MAX_3H_CONSECUTIVAS')!;
-      let maxMinutes = 180;
-      if (rule.parameters) {
-        try {
-          const parsed = JSON.parse(rule.parameters);
-          if (parsed.maxDurationMinutes) maxMinutes = parsed.maxDurationMinutes;
-        } catch {}
-      }
+  const empty: EvaluationResult = {
+    totalLessons: 0, totalViolations: 0, errorsCount: 0, warningsCount: 0, penalty: 0, byRule: {}, violations: [],
+  };
+  if (!schedule) return empty;
 
-      if (durationMinutes > maxMinutes) {
-        violationsToInsert.push({
-          lessonId: l1.id,
-          ruleCode: 'MAX_3H_CONSECUTIVAS',
-          description: `A aula tem duração de ${Math.round(durationMinutes / 60)}h (${durationMinutes}min), excedendo o limite máximo regulamentar de ${maxMinutes / 60}h consecutivas para a UC ${l1.shift.course.acronym}.`,
-          severity: 'ERRO',
-          courseAcronym: l1.shift.course.acronym,
-          shiftName: l1.shift.name,
-        });
-      }
-    }
+  const [lessons, configs] = await Promise.all([loadLessonRecords(schedule.id), loadRuleConfigs()]);
+  const report = evaluateLessons(lessons, configs);
 
-    // REGRA: Sala não alocada (Requisito 4)
-    if (!l1.room) {
-      violationsToInsert.push({
-        lessonId: l1.id,
-        ruleCode: 'MISSING_ROOM',
-        description: `Aula de ${l1.shift.course.acronym} (${l1.shift.name}) ainda não tem sala atribuída (${l1.shift.enrolledStudents} alunos inscritos).`,
-        severity: 'AVISO',
-        courseAcronym: l1.shift.course.acronym,
-        shiftName: l1.shift.name,
-      });
-    } else {
-      // REGRA: Capacidade da Sala
-      if (ruleMap.has('ROOM_CAPACITY')) {
-        if (l1.room.capacity < l1.shift.enrolledStudents) {
-          violationsToInsert.push({
-            lessonId: l1.id,
-            ruleCode: 'ROOM_CAPACITY',
-            description: `A sala ${l1.room.name} tem lotação de ${l1.room.capacity} lugares, insuficiente para os ${l1.shift.enrolledStudents} alunos inscritos no turno ${l1.shift.name}.`,
-            severity: 'ERRO',
-            courseAcronym: l1.shift.course.acronym,
-            shiftName: l1.shift.name,
-          });
-        }
-      }
-
-      // REGRA: Tipo de Sala
-      if (ruleMap.has('ROOM_TYPE') && l1.shift.roomTypeReq) {
-        if (l1.room.type.toLowerCase() !== l1.shift.roomTypeReq.toLowerCase()) {
-          violationsToInsert.push({
-            lessonId: l1.id,
-            ruleCode: 'ROOM_TYPE',
-            description: `A aula requer tipo "${l1.shift.roomTypeReq}", mas está alocada à sala ${l1.room.name} do tipo "${l1.room.type}".`,
-            severity: 'AVISO',
-            courseAcronym: l1.shift.course.acronym,
-            shiftName: l1.shift.name,
-          });
-        }
-      }
-    }
-
-    // REGRA: Sobreposição de Professor & Turno (comparações par a par)
-    for (let j = i + 1; j < lessons.length; j++) {
-      const l2 = lessons[j];
-
-      // Verifica se há sobreposição temporal
-      const hasTimeOverlap =
-        l1.startTime < l2.endTime && l2.startTime < l1.endTime;
-
-      if (!hasTimeOverlap) continue;
-
-      // Sobreposição de Professor
-      if (
-        ruleMap.has('PROFESSOR_OVERLAP') &&
-        l1.professorId &&
-        l2.professorId &&
-        l1.professorId === l2.professorId
-      ) {
-        const profName = l1.professor?.name ?? 'Docente';
-        violationsToInsert.push({
-          lessonId: l1.id,
-          ruleCode: 'PROFESSOR_OVERLAP',
-          description: `O docente ${profName} tem duas aulas em simultâneo: ${l1.shift.course.acronym} (${l1.shift.name}) e ${l2.shift.course.acronym} (${l2.shift.name}).`,
-          severity: 'ERRO',
-          courseAcronym: l1.shift.course.acronym,
-          shiftName: l1.shift.name,
-        });
-      }
-
-      // Sobreposição de Turno/Turma
-      if (
-        ruleMap.has('SHIFT_OVERLAP') &&
-        l1.shiftId === l2.shiftId
-      ) {
-        violationsToInsert.push({
-          lessonId: l1.id,
-          ruleCode: 'SHIFT_OVERLAP',
-          description: `O turno ${l1.shift.name} tem sobreposição de aulas no mesmo período de horário.`,
-          severity: 'ERRO',
-          courseAcronym: l1.shift.course.acronym,
-          shiftName: l1.shift.name,
-        });
-      }
-
-      // Sobreposição de Sala
-      if (l1.roomId && l2.roomId && l1.roomId === l2.roomId) {
-        violationsToInsert.push({
-          lessonId: l1.id,
-          ruleCode: 'ROOM_OVERLAP',
-          description: `A sala ${l1.room?.name} está alocada simultaneamente a duas aulas no mesmo horário (${l1.shift.name} e ${l2.shift.name}).`,
-          severity: 'ERRO',
-          courseAcronym: l1.shift.course.acronym,
-          shiftName: l1.shift.name,
-        });
-      }
-    }
-  }
-
-  // Grava as violações na base de dados
-  if (violationsToInsert.length > 0) {
-    // Encontra o horário principal para associar as violações
-    const mainSchedule = await prisma.schedule.findFirst({ where: { isMain: true } })
-      ?? await prisma.schedule.findFirst();
-
-    if (mainSchedule) {
-      await prisma.violation.createMany({
-        data: violationsToInsert.map((v) => ({
+  // Substitui apenas as violações DESTE horário (os cenários não se afetam entre si)
+  const CHUNK = 1000;
+  const ops: Prisma.PrismaPromise<unknown>[] = [prisma.violation.deleteMany({ where: { scheduleId: schedule.id } })];
+  for (let i = 0; i < report.violations.length; i += CHUNK) {
+    ops.push(
+      prisma.violation.createMany({
+        data: report.violations.slice(i, i + CHUNK).map((v) => ({
+          scheduleId: schedule.id,
           lessonId: v.lessonId,
-          scheduleId: mainSchedule.id,
+          relatedLessonId: v.relatedLessonId ?? null,
           ruleCode: v.ruleCode,
           description: v.description,
           severity: v.severity,
         })),
-      });
-    }
+      }),
+    );
   }
+  await prisma.$transaction(ops);
 
-  const errors = violationsToInsert.filter((v) => v.severity === 'ERRO').length;
-  const warnings = violationsToInsert.filter((v) => v.severity === 'AVISO').length;
-
+  const byLesson = new Map(lessons.map((l) => [l.id, l]));
   return {
-    totalLessons: lessons.length,
-    totalViolations: violationsToInsert.length,
-    errorsCount: errors,
-    warningsCount: warnings,
-    violations: violationsToInsert,
+    ...empty,
+    totalLessons: report.totalLessons,
+    totalViolations: report.violations.length,
+    errorsCount: report.errorsCount,
+    warningsCount: report.warningsCount,
+    penalty: report.penalty,
+    byRule: report.byRule,
+    violations: report.violations.map((v) => {
+      const l = byLesson.get(v.lessonId);
+      return {
+        lessonId: v.lessonId,
+        courseAcronym: l?.courseAcronym ?? '',
+        shiftName: l?.shiftName ?? '',
+        ruleCode: v.ruleCode,
+        description: v.description,
+        severity: v.severity,
+      };
+    }),
   };
 }

@@ -1,17 +1,21 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
+import { getMainSchedule } from '@/lib/scheduleData';
 
 // @next-codemod-ignore
 export const instant = false;
 
 
 export default async function HomePage() {
-  const [lessonsCount, coursesCount, roomsCount, rulesCount, violations] = await Promise.all([
-    prisma.lesson.count(),
+  const schedule = await getMainSchedule();
+  const scheduleId = schedule?.id ?? '';
+  const [lessonsCount, coursesCount, roomsCount, violations, violationsTotal] = await Promise.all([
+    prisma.lesson.count({ where: { scheduleId } }),
     prisma.course.count(),
     prisma.room.count(),
-    prisma.rule.count(),
     prisma.violation.findMany({
+      where: { scheduleId },
+      take: 50,
       include: {
         lesson: {
           include: {
@@ -22,6 +26,7 @@ export default async function HomePage() {
         },
       },
     }),
+    prisma.violation.count({ where: { scheduleId } }),
   ]);
 
   return (
@@ -47,7 +52,7 @@ export default async function HomePage() {
         </div>
         <div className="bg-white p-4 rounded-lg border border-slate-200">
           <div className="text-xs uppercase font-medium text-slate-500">Violações</div>
-          <div className="text-2xl font-bold text-rose-600 mt-1">{violations.length}</div>
+          <div className="text-2xl font-bold text-rose-600 mt-1">{violationsTotal}</div>
         </div>
       </div>
 
@@ -77,7 +82,7 @@ export default async function HomePage() {
       {/* Resumo de Violações Ativas */}
       <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-slate-900">Violações Detetadas na Base de Dados ({violations.length})</h2>
+          <h2 className="font-semibold text-slate-900">Violações Detetadas ({violationsTotal}, a mostrar as primeiras {violations.length})</h2>
           <Link href="/regras" className="text-xs text-blue-600 hover:underline">Ver todas &rarr;</Link>
         </div>
 

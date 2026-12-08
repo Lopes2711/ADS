@@ -1,12 +1,24 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
+import { getMainSchedule } from '@/lib/scheduleData';
 
 // @next-codemod-ignore
 export const instant = false;
 
 
-export default async function HorariosPage() {
+const PAGE_SIZE = 100;
+
+export default async function HorariosPage({ searchParams }: { searchParams: Promise<{ pagina?: string; problemas?: string }> }) {
+  const { pagina, problemas } = await searchParams;
+  const page = Math.max(1, Number(pagina) || 1);
+  const onlyProblems = problemas === '1';
+  const schedule = await getMainSchedule();
+  const where = { scheduleId: schedule?.id ?? '', ...(onlyProblems ? { violations: { some: {} } } : {}) };
+  const total = await prisma.lesson.count({ where });
   const lessons = await prisma.lesson.findMany({
+    where,
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
     include: {
       shift: { include: { course: true } },
       room: true,
@@ -30,9 +42,15 @@ export default async function HorariosPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Horários &amp; Aulas</h1>
-          <p className="text-slate-500 text-sm mt-1">Lista de todas as aulas agendadas ({lessons.length} aulas)</p>
+          <p className="text-slate-500 text-sm mt-1">{schedule?.name ?? 'Sem horário'} — {total} aulas{onlyProblems ? ' com violações' : ''} (página {page} de {Math.max(1, Math.ceil(total / PAGE_SIZE))})</p>
         </div>
         <Link href="/" className="text-sm text-blue-600 hover:underline">&larr; Voltar ao Início</Link>
+      </div>
+
+      <div className="flex gap-4 text-sm">
+        <Link href={`/horarios?problemas=${onlyProblems ? 0 : 1}`} className="text-blue-600 hover:underline">{onlyProblems ? 'Ver todas as aulas' : 'Ver só aulas com violações'}</Link>
+        {page > 1 && <Link href={`/horarios?pagina=${page - 1}${onlyProblems ? '&problemas=1' : ''}`} className="text-blue-600 hover:underline">&larr; Anterior</Link>}
+        {page * PAGE_SIZE < total && <Link href={`/horarios?pagina=${page + 1}${onlyProblems ? '&problemas=1' : ''}`} className="text-blue-600 hover:underline">Seguinte &rarr;</Link>}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">

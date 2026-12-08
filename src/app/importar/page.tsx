@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { seedDataAction } from '@/app/actions';
+import { CsvImportForm } from '@/components/CsvImportForm';
 
 // @next-codemod-ignore
 export const instant = false;
@@ -26,6 +27,14 @@ export default async function ImportarPage() {
           <p className="text-slate-500 text-sm mt-1">Requisito 2 — Registos armazenados no SQLite via Prisma</p>
         </div>
         <Link href="/" className="text-sm text-blue-600 hover:underline">&larr; Voltar ao Início</Link>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3">
+        <h2 className="font-semibold text-slate-900">Importar CSV</h2>
+        <p className="text-xs text-slate-500">
+          Transforma o horário e o catálogo de salas no modelo relacional e avalia de imediato as regras ativas.
+        </p>
+        <CsvImportForm />
       </div>
 
       {/* Tabela de Contagem dos Registos */}

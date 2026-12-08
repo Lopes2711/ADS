@@ -1,14 +1,20 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
+import { getMainSchedule } from '@/lib/scheduleData';
+import { RuleEditor } from '@/components/RuleEditor';
 
 // @next-codemod-ignore
 export const instant = false;
 
 
 export default async function RegrasPage() {
-  const [rules, violations] = await Promise.all([
+  const schedule = await getMainSchedule();
+  const scheduleId = schedule?.id ?? '';
+  const [rules, violations, violationsTotal] = await Promise.all([
     prisma.rule.findMany({ orderBy: { code: 'asc' } }),
     prisma.violation.findMany({
+      where: { scheduleId },
+      take: 200,
       include: {
         lesson: {
           include: {
@@ -20,6 +26,7 @@ export default async function RegrasPage() {
       },
       orderBy: { severity: 'asc' },
     }),
+    prisma.violation.count({ where: { scheduleId } }),
   ]);
 
   return (
@@ -48,6 +55,7 @@ export default async function RegrasPage() {
               </div>
               <h3 className="font-semibold text-slate-900 text-sm">{rule.name}</h3>
               <p className="text-xs text-slate-600 leading-relaxed">{rule.description}</p>
+              <RuleEditor ruleId={rule.id} isActive={rule.isActive} severity={rule.severity} weight={rule.weight} parameters={rule.parameters} />
             </div>
           ))}
         </div>
@@ -55,7 +63,7 @@ export default async function RegrasPage() {
 
       {/* Lista de Violações */}
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-slate-900">Violações Detetadas ({violations.length})</h2>
+        <h2 className="text-lg font-semibold text-slate-900">Violações Detetadas ({violationsTotal}, a mostrar as primeiras {violations.length})</h2>
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden divide-y divide-slate-100">
           {violations.map((v) => (
             <div key={v.id} className="p-4 space-y-1">

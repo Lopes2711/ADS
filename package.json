@@ -8,7 +8,14 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma skills sync || exit 0",
-    "seed": "node_modules/.bin/jiti prisma/seed.ts"
+    "seed": "jiti scripts/seed-demo.ts",
+    "verify:data": "jiti scripts/verify-data.ts",
+    "import:csv": "jiti scripts/import-csv.ts",
+    "test:rules": "jiti scripts/test-rules.ts",
+    "test:scenarios": "jiti scripts/test-allocation.ts",
+    "setup": "prisma migrate deploy && npm run import:csv",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:rules && npm run test:scenarios"
   },
   "dependencies": {
     "next": "16.4.2",
