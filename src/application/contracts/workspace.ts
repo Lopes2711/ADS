@@ -1,6 +1,6 @@
 import type { AcademicCalendar, EvaluationResult, LessonData, RoomData } from '@/domain/scheduling';
 
-export const PAGE_SIZE = 10;
+export const PAGE_SIZE = 12;
 
 export type Query = {
   schedule?: string;
@@ -43,6 +43,20 @@ export type ChangeRecord = {
   detail: string;
   beforeJson: string;
   afterJson: string;
+};
+
+export type ComparedSchedule = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  evaluation: EvaluationResult;
+};
+
+export type ScheduleComparisonView = {
+  schedules: ScheduleOption[];
+  left: ComparedSchedule | null;
+  right: ComparedSchedule | null;
+  error?: string;
 };
 
 export type WorkspaceView = {
