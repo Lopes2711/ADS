@@ -13,7 +13,9 @@ put('Course',d['courses'],['id','name','acronym']);put('Shift',d['shifts'],['id'
 put('Lesson',[dict(l,scheduleId='base') for l in d['lessons']],['id','sourceKey','date','startTime','endTime','shiftId','roomId','sourceRoom','enrolled','requirement','groups','degreeSource','scheduleId'])
 source_id=db.execute('SELECT id FROM Lesson WHERE scheduleId=? LIMIT 1',('base',)).fetchone()[0]
 source_key=db.execute('SELECT sourceKey FROM Lesson WHERE id=?',(source_id,)).fetchone()[0]
-copy_key=db.execute('SELECT sourceKey FROM Lesson WHERE scheduleId=? AND id<>? LIMIT 1',('base',source_id)).fetchone()[0]
+source_shift=db.execute('SELECT shiftId FROM Lesson WHERE id=?',(source_id,)).fetchone()[0]
+copy_key=db.execute('SELECT sourceKey FROM Lesson WHERE scheduleId=? AND id<>? AND shiftId=? LIMIT 1',('base',source_id,source_shift)).fetchone()[0]
+assert copy_key is not None
 db.execute('INSERT INTO Rule (id,code,name,description) VALUES (?,?,?,?)',('old','PROFESSOR_OVERLAP','Legado','Legado'))
 db.execute('INSERT INTO Violation (id,description,severity,ruleCode,scheduleId,lessonId) VALUES (?,?,?,?,?,?)',('legacy','Legado','ERRO','PROFESSOR_OVERLAP','base',source_id))
 legacy=json.dumps({'findings':[{'code':'PROFESSOR_OVERLAP'}],'metrics':[{'code':'PROFESSOR_OVERLAP'},{'code':'ROOM_CAPACITY'}]})
@@ -49,7 +51,7 @@ db.execute('UPDATE Lesson SET date=? WHERE id=?', (ms, source_id))
 db.executescript(migrations[-1].read_text(encoding='utf-8'))
 assert 'teacherName' in {row[1] for row in db.execute('PRAGMA table_info("Lesson")')}
 assert db.execute('SELECT COUNT(*) FROM Rule WHERE code=?', ('TEACHER_OVERLAP',)).fetchone()[0] == 1
-db.execute('UPDATE Lesson SET teacherName=? WHERE id=?', ('Docente de teste', source_id))
+db.execute('UPDATE Lesson SET teacherName=? WHERE scheduleId=? AND shiftId=?', ('Docente de teste', 'base', source_shift))
 assert db.execute('SELECT firstSemester FROM Lesson WHERE id=?', (source_id,)).fetchone()[0] == expected
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE firstSemester NOT IN (0,1) OR firstSemester IS NULL').fetchone()[0] == 0
 db.execute('INSERT INTO Schedule (id,name,isMain,parentId,updatedAt,calendarJson) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)',('variant','Alteração',0,'base',cal))
