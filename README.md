@@ -70,6 +70,6 @@ docs/                            Resultados JSON e modelo BPMN
 prisma/                          Modelo e migrações da base de dados
 ```
 
-## Relatório e diagramas
+## Diagramas
 
-O relatório do projeto, o UML da arquitetura e do domínio e os BPMNs dos processos R2, R4 e R8 estão em [docs/relatorio-projeto.md](docs/relatorio-projeto.md). Os ficheiros-fonte dos diagramas podem ser consultados individualmente nessa pasta.
+Os diagramas UML e BPMN do projeto estão disponíveis na pasta [docs/](docs/), em formatos fonte para edição.
