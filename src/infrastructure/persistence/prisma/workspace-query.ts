@@ -85,7 +85,7 @@ export async function view(mode: Mode, query: Query) {
     }
 
     const showList = list;
-    const [count, total, rules, rooms, selected, roomCount, range] = await Promise.all([
+    const [count, total, rules, rooms, selected, history, roomCount, range] = await Promise.all([
         showList ? prisma.lesson.count({ where }) : 0,
         mode === 'home' ? prisma.lesson.count({ where: { scheduleId: sid } }) : 0,
         mode === 'horarios'
@@ -93,6 +93,13 @@ export async function view(mode: Mode, query: Query) {
             : [],
         mode === 'alocacao' && query.lesson ? prisma.room.findMany({ include: { features: true } }) : [],
         query.lesson && showList ? prisma.lesson.findFirst({ where: { id: query.lesson, scheduleId: sid }, include }) : null,
+        ['horarios', 'mudancas'].includes(mode) && current?.parentId
+            ? prisma.scheduleChange.findFirst({
+                where: { scheduleId: sid },
+                orderBy: { createdAt: 'desc' },
+                select: { id: true, kind: true, detail: true, beforeJson: true, afterJson: true }
+            })
+            : null,
         mode === 'home' ? prisma.room.count() : 0,
         mode === 'importar' && schedule && !schedule.calendarJson
             ? prisma.lesson.aggregate({ where: { scheduleId: sid }, _min: { startTime: true }, _max: { startTime: true } })
@@ -136,7 +143,7 @@ export async function view(mode: Mode, query: Query) {
         rules,
         rooms,
         selected,
-        history: null,
+        history,
         roomCount,
         neighbors,
         evaluation,
