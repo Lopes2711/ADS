@@ -1,6 +1,6 @@
-"""Remove only derived timetable versions, preserving all original/root schedules.
+"""Remove non-original timetable versions while preserving every main/original schedule.
 
-Dry-run by default. Pass --apply to perform the deletion after creating a SQLite backup.
+Dry-run by default. Pass --apply to perform deletion after creating a SQLite backup.
 """
 from pathlib import Path
 import datetime
@@ -18,25 +18,32 @@ def main():
     apply = "--apply" in sys.argv[1:]
     with sqlite3.connect(DATABASE) as db:
         db.execute("PRAGMA foreign_keys = ON")
-        roots = db.execute(
-            'SELECT id, name FROM "Schedule" WHERE "parentId" IS NULL ORDER BY "createdAt"'
+        originals = db.execute(
+            'SELECT id, name FROM "Schedule" WHERE "isMain" = 1 ORDER BY "createdAt"'
         ).fetchall()
         derived = db.execute(
-            'SELECT id, name FROM "Schedule" WHERE "parentId" IS NOT NULL ORDER BY "createdAt"'
+            'SELECT id, name FROM "Schedule" WHERE "isMain" = 0 ORDER BY "createdAt"'
         ).fetchall()
 
-        if not roots:
-            raise SystemExit("Não foi encontrado nenhum horário original. A operação foi cancelada.")
+        if not originals:
+            raise SystemExit("Não foi encontrado nenhum horário original marcado como principal. Operação cancelada.")
 
-        print("Horários originais a preservar:", len(roots))
-        for _, name in roots:
+        original_lesson_counts = {
+            schedule_id: db.execute(
+                'SELECT COUNT(*) FROM "Lesson" WHERE "scheduleId" = ?', (schedule_id,)
+            ).fetchone()[0]
+            for schedule_id, _ in originals
+        }
+
+        print("Horários originais/principais a preservar:", len(originals))
+        for _, name in originals:
             print("  [PRESERVAR]", name)
-        print("Versões derivadas a remover:", len(derived))
+        print("Horários não originais a remover:", len(derived))
         for _, name in derived:
             print("  [REMOVER]", name)
 
         if not apply:
-            print("\nSimulação apenas. Para apagar as versões derivadas, execute:")
+            print("\nSimulação apenas. Para apagar as versões não originais, execute:")
             print("  npm run cleanup:derived -- --apply")
             return
 
@@ -47,7 +54,7 @@ def main():
         print("\nCópia de segurança:", backup)
 
         db.execute("BEGIN IMMEDIATE")
-        db.execute('DELETE FROM "Schedule" WHERE "parentId" IS NOT NULL')
+        db.execute('DELETE FROM "Schedule" WHERE "isMain" = 0')
         # Split operations create child Shift records. Remove only children that
         # are now unused; original/root shifts are never touched.
         db.execute('''
@@ -57,23 +64,35 @@ def main():
                 SELECT 1 FROM "Lesson" WHERE "Lesson"."shiftId" = "Shift"."id"
               )
         ''')
-        remaining_roots = db.execute(
-            'SELECT COUNT(*) FROM "Schedule" WHERE "parentId" IS NULL'
+
+        remaining_originals = db.execute(
+            'SELECT COUNT(*) FROM "Schedule" WHERE "isMain" = 1'
         ).fetchone()[0]
         remaining_derived = db.execute(
-            'SELECT COUNT(*) FROM "Schedule" WHERE "parentId" IS NOT NULL'
+            'SELECT COUNT(*) FROM "Schedule" WHERE "isMain" = 0'
         ).fetchone()[0]
-        if remaining_roots != len(roots) or remaining_derived != 0:
+        remaining_lesson_counts = {
+            schedule_id: db.execute(
+                'SELECT COUNT(*) FROM "Lesson" WHERE "scheduleId" = ?', (schedule_id,)
+            ).fetchone()[0]
+            for schedule_id, _ in originals
+        }
+
+        if remaining_originals != len(originals) or remaining_derived != 0:
             db.rollback()
-            raise RuntimeError("A limpeza não preservou os horários originais ou deixou versões derivadas.")
+            raise RuntimeError("A limpeza não preservou os originais ou deixou versões não originais.")
+        if remaining_lesson_counts != original_lesson_counts:
+            db.rollback()
+            raise RuntimeError("A contagem de aulas de um horário original foi alterada.")
         if db.execute("PRAGMA foreign_key_check").fetchall():
             db.rollback()
             raise RuntimeError("A limpeza detetou referências inválidas.")
         db.commit()
 
     print("\nLimpeza concluída.")
-    print("Horários originais preservados:", len(roots))
-    print("Versões derivadas removidas:", len(derived))
+    print("Horários originais preservados:", len(originals))
+    print("Aulas originais preservadas:", sum(original_lesson_counts.values()))
+    print("Versões não originais removidas:", len(derived))
 
 
 if __name__ == "__main__":
