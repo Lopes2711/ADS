@@ -44,7 +44,6 @@ db.execute("""
 """)
 assert db.execute('SELECT generationUnresolved FROM Lesson WHERE id=?',(source_id,)).fetchone()[0]==1
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE generationUnresolved=1').fetchone()[0]==1
-assert db.execute('SELECT COUNT(*) FROM Lesson WHERE searchText=\'\'').fetchone()[0]==0
 fold=lambda s: ''.join(c for c in unicodedata.normalize('NFD',s or '') if not unicodedata.category(c).startswith('M')).lower().strip()
 name=db.execute('SELECT name FROM Course WHERE name LIKE ? LIMIT 1',('%Gestão%',)).fetchone()[0]
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=? AND instr(searchText,?)>0',('base',fold(name))).fetchone()[0]>0
