@@ -28,7 +28,7 @@ Ao atualizar uma base de dados existente, `npm run setup:db` cria uma cópia de 
 
 ## Limpar versões de simulação anteriores
 
-A limpeza preserva todos os horários originais (sem `parentId`) e remove apenas versões derivadas, respetivas alterações e turnos desdobrados sem aulas. Primeiro executa uma simulação:
+A limpeza preserva todos os horários marcados como principais/originais (`isMain = true`) e remove as restantes versões, incluindo versões antigas sem relação `parentId`, respetivas alterações e turnos desdobrados que fiquem sem aulas. Primeiro executa uma simulação:
 
 ```bash
 npm run cleanup:derived
