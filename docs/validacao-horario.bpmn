@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Definitions_R2" targetNamespace="https://ads.example/bpmn">
+  <bpmn:process id="Process_R2_Validation" name="Consultar e validar horário (R2)" isExecutable="false">
+    <bpmn:startEvent id="Start" name="Início"/>
+    <bpmn:userTask id="ChooseSchedule" name="Selecionar versão de horário"/>
+    <bpmn:userTask id="SearchLessons" name="Pesquisar ou filtrar aulas (opcional)"/>
+    <bpmn:userTask id="RequestAudit" name="Solicitar validação"/>
+    <bpmn:serviceTask id="LoadRules" name="Carregar regras ativas e parâmetros"/>
+    <bpmn:serviceTask id="Evaluate" name="Avaliar aulas e restrições do horário"/>
+    <bpmn:serviceTask id="Persist" name="Registar incidências da versão"/>
+    <bpmn:userTask id="ViewResults" name="Consultar métricas e lista de violações"/>
+    <bpmn:endEvent id="End" name="Validação apresentada"/>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="ChooseSchedule"/>
+    <bpmn:sequenceFlow id="F2" sourceRef="ChooseSchedule" targetRef="SearchLessons"/>
+    <bpmn:sequenceFlow id="F3" sourceRef="SearchLessons" targetRef="RequestAudit"/>
+    <bpmn:sequenceFlow id="F4" sourceRef="RequestAudit" targetRef="LoadRules"/>
+    <bpmn:sequenceFlow id="F5" sourceRef="LoadRules" targetRef="Evaluate"/>
+    <bpmn:sequenceFlow id="F6" sourceRef="Evaluate" targetRef="Persist"/>
+    <bpmn:sequenceFlow id="F7" sourceRef="Persist" targetRef="ViewResults"/>
+    <bpmn:sequenceFlow id="F8" sourceRef="ViewResults" targetRef="End"/>
+  </bpmn:process>
+</bpmn:definitions>
