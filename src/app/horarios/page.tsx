@@ -8,6 +8,10 @@ export default async function Page({ searchParams }: {
         page?: string;
         lesson?: string;
         error?: string;
+        new?: string;
+        audit?: string;
+        findingPage?: string;
+        roomPage?: string;
     }>;
 }) {
     return <Workspace mode="horarios" query={await searchParams} />;
