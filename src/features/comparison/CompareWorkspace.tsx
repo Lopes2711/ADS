@@ -6,6 +6,7 @@ const labels: Record<string, string> = {
   MAX_3H_CONSECUTIVAS: 'Aulas consecutivas da mesma UC',
   SHIFT_OVERLAP: 'Sobreposição do mesmo turno',
   GROUP_OVERLAP: 'Sobreposição da mesma turma',
+  TEACHER_OVERLAP: 'Sobreposição do mesmo docente',
   ROOM_OVERLAP: 'Sobreposição de salas',
   ROOM_CAPACITY: 'Capacidade insuficiente',
   ROOM_TYPE: 'Requisito de sala não cumprido',
@@ -32,8 +33,13 @@ export async function CompareWorkspace({ leftId, rightId }: {
   const comparison = await adsService.compareSchedules(leftId, rightId);
   const left = comparison.left;
   const right = comparison.right;
-  const leftSelected = left?.id ?? leftId ?? comparison.schedules[0]?.id ?? '';
-  const rightSelected = right?.id ?? rightId ?? comparison.schedules.find(s => s.id !== leftSelected)?.id ?? '';
+  const leftSelected = left?.id
+    ?? (comparison.schedules.some(s => s.id === leftId) ? leftId! : comparison.schedules[0]?.id ?? '');
+  const rightSelected = right?.id
+    ?? (comparison.schedules.some(s => s.id === rightId)
+      ? rightId!
+      : comparison.schedules.find(s => s.id !== leftSelected)?.id ?? '');
+
   const pairs = left && right
     ? left.evaluation.metrics.map(a => ({
         a,
@@ -50,7 +56,7 @@ export async function CompareWorkspace({ leftId, rightId }: {
       <div>
         <p className="eyebrow">QUALIDADE DOS HORÁRIOS</p>
         <h1>Comparar horários</h1>
-        <p className="subtitle">Compara duas versões guardadas usando os mesmos critérios de validação.</p>
+        <p className="subtitle">Escolhe duas versões guardadas para comparar os mesmos indicadores de qualidade.</p>
       </div>
     </div>
 
@@ -58,24 +64,33 @@ export async function CompareWorkspace({ leftId, rightId }: {
       <form action="/comparar" method="get" className="comparison-controls">
         <label>
           <span>Horário A</span>
-          <select name="left" defaultValue={leftSelected} required>
+          <select name="left" defaultValue={leftSelected} required disabled={comparison.schedules.length === 0}>
             {comparison.schedules.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
         <div className="versus">VS</div>
         <label>
           <span>Horário B</span>
-          <select name="right" defaultValue={rightSelected} required>
+          <select name="right" defaultValue={rightSelected} required disabled={comparison.schedules.length < 2}>
+            <option value="" disabled>Seleciona outra versão</option>
             {comparison.schedules.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
-        <button type="submit">Comparar versões</button>
+        <button type="submit" disabled={comparison.schedules.length < 2}>Comparar versões</button>
       </form>
+
       {comparison.error && <p className="notice bad" role="alert">{comparison.error}</p>}
+
       {comparison.schedules.length < 2 && <div className="empty-state">
-        <h2>Ainda não existem duas versões</h2>
-        <p>Faz uma alteração a um horário para guardar uma nova versão. Depois podes compará-la com a original.</p>
-        <Link className="primary" href="/simulacoes">Criar uma versão</Link>
+        <h2>{comparison.schedules.length === 0 ? 'Ainda não existe um horário' : 'Só existe uma versão guardada'}</h2>
+        <p>
+          {comparison.schedules.length === 0
+            ? 'Importa primeiro o horário de referência.'
+            : 'Para comparar, cria uma nova versão a partir do horário original ou faz uma alteração que crie uma versão independente.'}
+        </p>
+        {comparison.schedules.length === 0
+          ? <Link className="primary" href="/importar">Importar horário</Link>
+          : <Link className="primary" href={'/gerar?schedule=' + comparison.schedules[0].id}>Criar novo horário</Link>}
       </div>}
     </section>
 
@@ -105,7 +120,7 @@ export async function CompareWorkspace({ leftId, rightId }: {
         <div className="panel-heading">
           <div>
             <h2>Comparação por critério</h2>
-            <p className="muted">A taxa corresponde à percentagem de aulas avaliáveis afetadas pela regra.</p>
+            <p className="muted">A taxa corresponde à percentagem de aulas avaliáveis afetadas pela regra. Em todos os critérios, uma taxa menor é melhor.</p>
           </div>
         </div>
         <div className="comparison-verdict">
@@ -135,9 +150,9 @@ export async function CompareWorkspace({ leftId, rightId }: {
             </tbody>
           </table>
         </div>
-        <p className="comparison-note">Uma taxa menor é melhor. Não é calculada uma pontuação global: não foram definidos pesos para trocar uma regra por outra.</p>
+        <p className="comparison-note">Não é calculada uma pontuação global: não foram definidos pesos para compensar a melhoria de uma regra com a pioria de outra.</p>
       </section>
-      <p className="data-limitation">Os ficheiros de origem não incluem docentes; por isso, não é possível avaliar conflitos entre aulas do mesmo professor.</p>
+      <p className="data-limitation">O horário de origem não contém docentes. A verificação de conflitos entre docentes fica ativa depois de atribuíres docentes às aulas na área Alterações.</p>
     </>}
   </>;
 }
