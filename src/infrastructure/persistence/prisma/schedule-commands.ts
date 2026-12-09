@@ -37,11 +37,11 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
                 throw Error('Aula não pertence ao cenário');
 
             affectedDays.add(chosen.startTime.toISOString().slice(0, 10));
-            if (kind === 'Horário' && /^\d{4}-\d{2}-\d{2}$/.test(value))
+            if (kind === 'Horário' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value))
                 affectedDays.add(value);
             if (kind === 'Desdobramento') {
                 const options = JSON.parse(extra) as { day: string; same: boolean };
-                if (!options.same && /^\d{4}-\d{2}-\d{2}$/.test(options.day))
+                if (!options.same && /^\\d{4}-\\d{2}-\\d{2}$/.test(options.day))
                     affectedDays.add(options.day);
             }
             if (kind === 'Docente') {
