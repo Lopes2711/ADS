@@ -11,6 +11,9 @@ put('RoomFeature',d['features'],['id','name']);put('Room',d['rooms'],['id','name
 for r in d['rooms']:db.executemany('INSERT INTO "_RoomFeatures" ("A","B") VALUES (?,?)',[(r['id'],fids[f]) for f in r['featureNames']])
 put('Course',d['courses'],['id','name','acronym']);put('Shift',d['shifts'],['id','name','courseId','enrolledStudents']);db.execute('INSERT INTO "Schedule" ("id","name","isMain","updatedAt") VALUES (?,?,?,CURRENT_TIMESTAMP)',('base','Histórico',1))
 put('Lesson',[dict(l,scheduleId='base') for l in d['lessons']],['id','sourceKey','date','startTime','endTime','shiftId','roomId','sourceRoom','enrolled','requirement','groups','degreeSource','scheduleId'])
+academic_sql = (root/'prisma/migrations/20261208020000_academic_calendar/migration.sql').read_text(encoding='utf-8')
+search_update = next(line for line in academic_sql.splitlines() if line.startswith('UPDATE "Lesson" SET "searchText"='))
+db.execute(search_update)
 source_shift=db.execute('SELECT shiftId FROM Lesson WHERE scheduleId=? GROUP BY shiftId HAVING COUNT(*)>1 ORDER BY COUNT(*) DESC LIMIT 1',('base',)).fetchone()
 assert source_shift is not None
 source_shift=source_shift[0]
