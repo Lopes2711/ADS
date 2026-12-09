@@ -1,0 +1,105 @@
+@startuml
+title Gestão de Horários ISCTE — Modelo de domínio e persistência
+hide methods
+skinparam classAttributeIconSize 0
+
+class Schedule {
+  +id: String
+  +name: String
+  +isMain: Boolean
+  +parentId: String?
+  +calendarJson: String?
+}
+
+class Course {
+  +id: String
+  +name: String
+  +acronym: String
+  +degree: String?
+  +year: Int?
+  +semester: Int?
+}
+
+class Shift {
+  +id: String
+  +name: String
+  +type: String?
+  +enrolledStudents: Int
+  +roomTypeReq: String?
+  +parentShiftId: String?
+}
+
+class Lesson {
+  +id: String
+  +date: DateTime
+  +startTime: DateTime
+  +endTime: DateTime
+  +roomId: String?
+  +enrolled: Int?
+  +groups: String?
+  +teacherName: String?
+  +firstSemester: Int?
+  +generationUnresolved: Boolean
+}
+
+class Room {
+  +id: String
+  +name: String
+  +building: String?
+  +capacity: Int
+  +type: String
+}
+
+class RoomFeature {
+  +id: String
+  +name: String
+}
+
+class Rule {
+  +id: String
+  +code: String
+  +name: String
+  +isActive: Boolean
+  +severity: String
+  +parameters: String?
+}
+
+class Violation {
+  +id: String
+  +description: String
+  +severity: String
+  +ruleCode: String?
+}
+
+class ScheduleChange {
+  +id: String
+  +kind: String
+  +detail: String
+  +beforeJson: String
+  +afterJson: String
+  +policyJson: String
+}
+
+Schedule "1" *-- "0..*" Lesson : contém
+Schedule "0..1" <-- "0..*" Schedule : parentId / versão derivada
+Course "1" <-- "0..*" Shift : pertence
+Shift "1" <-- "0..*" Lesson : identifica turno
+Shift "0..1" <-- "0..*" Shift : turno pai / desdobramento
+Room "0..1" <-- "0..*" Lesson : atribuída
+Room "0..*" -- "0..*" RoomFeature : características
+Shift "0..*" -- "0..*" RoomFeature : requisitos
+Schedule "1" <-- "0..*" Violation : avaliada
+Lesson "1" <-- "0..*" Violation : aula afetada
+Lesson "0..1" <-- "0..*" Violation : aula relacionada
+Schedule "1" *-- "0..*" ScheduleChange : histórico
+
+note bottom of Rule
+  Regra configurável.
+  As violações guardam ruleCode;
+  não existe FK direta Rule–Violation.
+end note
+note bottom of Schedule
+  Cada versão possui as suas
+  próprias ocorrências Lesson.
+end note
+@enduml
