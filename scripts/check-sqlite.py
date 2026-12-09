@@ -42,6 +42,7 @@ ms = int(__import__('datetime').datetime.fromisoformat(iso_day+'T00:00:00+00:00'
 db.execute('UPDATE Lesson SET date=? WHERE id=?', (ms, source_id))
 db.executescript(migrations[-1].read_text(encoding='utf-8'))
 assert 'teacherName' in {row[1] for row in db.execute('PRAGMA table_info("Lesson")')}
+assert db.execute('SELECT COUNT(*) FROM Rule WHERE code=?', ('TEACHER_OVERLAP',)).fetchone()[0] == 1
 db.execute('UPDATE Lesson SET teacherName=? WHERE id=?', ('Docente de teste', source_id))
 assert db.execute('SELECT firstSemester FROM Lesson WHERE id=?', (source_id,)).fetchone()[0] == expected
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE firstSemester NOT IN (0,1) OR firstSemester IS NULL').fetchone()[0] == 0
