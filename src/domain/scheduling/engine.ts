@@ -50,7 +50,7 @@ export type Finding = {
 };
 const norm = (s: string) => s.trim().toLocaleLowerCase('pt-PT');
 export const searchFold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-PT').trim();
-export const lessonSearchText = (l: LessonData) => [l.shift.name, l.shift.course.name, l.room?.name ?? l.sourceRoom, l.groups, l.degreeSource].map(v => searchFold(v ?? '')).join(' | ');
+export const lessonSearchText = (l: LessonData) => [l.shift.name, l.shift.course.name, l.room?.name ?? l.sourceRoom, l.groups, l.degreeSource, l.teacherName].map(v => searchFold(v ?? '')).join(' | ');
 export const obsoleteRule = (code: string) => ['PROFESSOR_OVERLAP', 'OVERLAP_PROFESSOR'].includes(code);
 export const need = (l: LessonData) => l.requirement ?? l.shift.roomTypeReq;
 export const enrolled = (l: LessonData) => l.enrolled ?? l.shift.enrolledStudents;
