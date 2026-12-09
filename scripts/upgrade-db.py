@@ -63,6 +63,15 @@ def upgrade(db):
     if "teacherName" not in columns(db, "Lesson"):
         atomic_sql(db, migration_sql("20261209010000_teacher_assignment"))
 
+    db.execute("""
+        INSERT OR IGNORE INTO "Rule"
+          ("id", "code", "name", "description", "isActive", "severity", "parameters")
+        VALUES (lower(hex(randomblob(16))), 'TEACHER_OVERLAP',
+                'Conflito de docentes',
+                'Um docente não pode estar atribuído a duas aulas simultâneas.',
+                1, 'ERRO', NULL)
+    """)
+
     rows = db.execute('''
         SELECT l.id, s.name, c.name, COALESCE(r.name, l.sourceRoom),
                l.groups, l.degreeSource
