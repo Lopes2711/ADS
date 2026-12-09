@@ -4,12 +4,13 @@ Aplicação académica para os requisitos **R2, R4 e R8** do Projeto 1.
 
 ## Funcionalidades
 
-- **R2 — Horários:** consultar aulas, validar regras e identificar violações.
-- **R4 — Salas:** sugerir e atribuir salas que respeitem capacidade, características e disponibilidade.
-- **R8 — Alterações:** alterar inscritos, data/hora ou desdobrar um turno. Cada operação cria uma nova versão e avalia o impacto.
-- **Comparação:** escolher duas versões e comparar lado a lado as métricas de qualidade, com diferenças em pontos percentuais e indicação do melhor resultado por critério.
+- **R2 — Horários:** consultar e pesquisar aulas, validar regras configuráveis e identificar as violações encontradas.
+- **R4 — Salas:** sugerir e atribuir salas que respeitem capacidade, características exigidas e disponibilidade no horário selecionado.
+- **R8 — Alterações:** alterar inscritos, data/hora ou docente de um turno e desdobrar turnos. Cada operação cria uma nova versão sem alterar a versão de origem e avalia o impacto nas datas afetadas.
+- **Criar horários:** gerar uma nova versão completa a partir de um horário existente.
+- **Comparar versões:** selecionar duas versões e comparar lado a lado os mesmos indicadores, as diferenças em pontos percentuais e o melhor resultado por critério.
 
-A comparação não calcula uma pontuação global: não foram definidos pesos para compensar uma regra com outra. Os dados de origem também não incluem docentes, pelo que não é possível avaliar conflitos por professor.
+A comparação não calcula uma pontuação global, porque não foram definidos pesos para compensar a melhoria de uma regra com a pioria de outra. O horário de origem não tem docentes atribuídos; estes podem ser introduzidos na área **Alterações**, ficando os conflitos de docentes ativos a partir daí.
 
 ## Executar localmente
 
@@ -21,7 +22,25 @@ npm run setup:db
 npm run dev
 ```
 
-Abrir http://localhost:3000. Na primeira utilização, importar os dados e configurar o calendário académico no ecrã inicial.
+Abrir http://localhost:3000. Na primeira utilização, importar os dados e configurar o calendário académico no ecrã de configuração inicial.
+
+Ao atualizar uma base de dados existente, `npm run setup:db` cria uma cópia de segurança e aplica as migrações sem reimportar os CSV.
+
+## Limpar versões de simulação anteriores
+
+A limpeza preserva todos os horários originais (sem `parentId`) e remove apenas versões derivadas, respetivas alterações e turnos desdobrados sem aulas. Primeiro executa uma simulação:
+
+```bash
+npm run cleanup:derived
+```
+
+Para aplicar a limpeza, depois de confirmar a lista apresentada:
+
+```bash
+npm run cleanup:derived -- --apply
+```
+
+É criada uma cópia de segurança SQLite antes da remoção. A limpeza não é executada automaticamente durante a instalação.
 
 ## Validar
 
@@ -38,14 +57,15 @@ npm run build
 ```text
 src/
   app/                          Rotas e Server Actions
-  features/workspace/           Fluxos de horários, salas e alterações
+  features/workspace/           Horários, salas e alterações
   features/comparison/          Comparação entre versões
   components/                   Componentes partilhados
   domain/scheduling/            Regras e operações de horários
   application/                  Serviços e contratos
   infrastructure/persistence/  Persistência SQLite/Prisma
-scripts/                         Preparação, importação e validação
+scripts/                         Preparação, importação, migração e limpeza
 data/                            CSV e dados preparados
 tests/                           Testes automatizados
-prisma/                          Modelo e configuração da base de dados
+docs/                            Resultados JSON e modelo BPMN
+prisma/                          Modelo e migrações da base de dados
 ```
