@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { PAGE_SIZE, type Query, type Mode } from '@/application/contracts/workspace';
 import { adsService } from '@/infrastructure/composition';
-import { suggestions, enrolled, noRoom } from '@/domain/scheduling';
+import { suggestions, enrolled, noRoom, type EvaluationResult } from '@/domain/scheduling';
 import { changeAction, ruleAction } from '@/app/actions';
 import { PendingButton, SplitForm, ConfigureCalendarForm, ImportCalendarForm, GenerateForm } from './components/Pending';
 
@@ -25,9 +25,98 @@ const time = (d: Date) => d.toISOString().slice(11, 16);
 const displayGroup = (value: string | null | undefined) =>
   value?.replace(/~ads:[^,:]+:([ab])/g, (_, side) => ' · ' + side.toUpperCase()) || '—';
 
+function ImpactPanel({ history, scheduleId }: {
+  history: { kind: string; detail: string; beforeJson: string; afterJson: string };
+  scheduleId: string;
+}) {
+  let detail: { analysisScope?: string; affectedDays?: string[]; generation?: { total: number; changed: number; unresolved: number } };
+  let before: EvaluationResult;
+  let after: EvaluationResult;
+  try {
+    detail = JSON.parse(history.detail);
+    before = JSON.parse(history.beforeJson);
+    after = JSON.parse(history.afterJson);
+  } catch {
+    return <section className="panel"><h2>Impacto da alteração</h2><p className="notice bad">Não foi possível interpretar o relatório desta versão.</p></section>;
+  }
+
+  const metrics = after.metrics.map(metric => ({
+    after: metric,
+    before: before.metrics.find(item => item.code === metric.code)
+  }));
+  const newFindings = after.findings;
+  const resolvedFindings = before.findings;
+  const formatMetric = (metric: EvaluationResult['metrics'][number] | undefined) => {
+    if (!metric) return '—';
+    const rate = metric.rate === null ? 'N/D' : metric.rate.toFixed(2).replace('.', ',') + '%';
+    return `${metric.violations} / ${metric.evaluated} · ${rate}`;
+  };
+
+  return <section className="panel impact-panel">
+    <div className="panel-heading">
+      <div>
+        <p className="eyebrow">R8 · AVALIAÇÃO DO IMPACTO</p>
+        <h2>Resultado: {history.kind}</h2>
+        <p className="muted">{detail.analysisScope === 'horario-completo'
+          ? 'O horário completo foi avaliado antes e depois da geração.'
+          : `Foram reavaliadas as datas afetadas: ${(detail.affectedDays ?? []).join(', ')}.`}</p>
+      </div>
+      <Link href={`/horarios?schedule=${scheduleId}&audit=1`} className="secondary-link">Validar horário completo</Link>
+    </div>
+
+    {detail.generation && <div className="audit-summary">
+      <div><strong>{detail.generation.total.toLocaleString('pt-PT')}</strong><span>Aulas no horário gerado</span></div>
+      <div><strong>{detail.generation.changed.toLocaleString('pt-PT')}</strong><span>Aulas com proposta aplicada</span></div>
+      <div><strong className={detail.generation.unresolved > 0 ? 'bad' : 'good'}>{detail.generation.unresolved.toLocaleString('pt-PT')}</strong><span>Aulas por resolver</span></div>
+    </div>}
+
+    <div className="impact-outcomes">
+      <div><strong>{newFindings.length.toLocaleString('pt-PT')}</strong><span>Novas violações</span></div>
+      <div><strong>{resolvedFindings.length.toLocaleString('pt-PT')}</strong><span>Violações resolvidas</span></div>
+    </div>
+
+    <div className="table-scroll">
+      <table className="comparison-table">
+        <thead><tr><th>Critério</th><th>Antes · afetadas / avaliadas · taxa</th><th>Depois · afetadas / avaliadas · taxa</th><th>Diferença</th></tr></thead>
+        <tbody>
+          {metrics.map(({ after: a, before: b }) => {
+            const delta = b?.rate === null || b?.rate === undefined || a.rate === null ? null : a.rate - b.rate;
+            return <tr key={a.code}>
+              <td>{labels[a.code] ?? a.code}</td>
+              <td>{formatMetric(b)}</td>
+              <td>{formatMetric(a)}</td>
+              <td className={delta === null || Math.abs(delta) < 0.000001 ? '' : delta < 0 ? 'good' : 'bad'}>
+                {delta === null ? 'N/D' : (delta > 0 ? '+' : '') + delta.toFixed(2).replace('.', ',') + ' p.p.'}
+              </td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
+    </div>
+
+    {(newFindings.length > 0 || resolvedFindings.length > 0) && <div className="impact-findings">
+      {newFindings.length > 0 && <div>
+        <h3 className="bad">Novas violações</h3>
+        {newFindings.slice(0, 8).map((finding, i) => <p key={finding.code + finding.lessonId + i}>
+          <strong>{labels[finding.code] ?? finding.code}:</strong> {finding.description}
+        </p>)}
+        {newFindings.length > 8 && <small>Mais {newFindings.length - 8} violações novas.</small>}
+      </div>}
+      {resolvedFindings.length > 0 && <div>
+        <h3 className="good">Violações resolvidas</h3>
+        {resolvedFindings.slice(0, 8).map((finding, i) => <p key={finding.code + finding.lessonId + i}>
+          <strong>{labels[finding.code] ?? finding.code}:</strong> {finding.description}
+        </p>)}
+        {resolvedFindings.length > 8 && <small>Mais {resolvedFindings.length - 8} violações resolvidas.</small>}
+      </div>}
+    </div>}
+    <p className="comparison-note">Uma taxa menor representa uma melhoria. A avaliação ad hoc limita-se às datas afetadas, mas inclui todas as aulas dessas datas.</p>
+  </section>;
+}
+
 export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
   const view = await adsService.workspace(mode, query);
-  const { calendar, schedule, schedules, sid, count, page, lessons, rules, rooms, selected, neighbors, evaluation } = view;
+  const { calendar, schedule, schedules, sid, count, page, lessons, rules, rooms, selected, neighbors, evaluation, history } = view;
 
   if (!schedule && mode !== 'importar') redirect('/importar');
 
@@ -95,6 +184,8 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
     </div>
 
     {query.error && <p className="notice bad" role="alert">{query.error}</p>}
+
+    {history && schedule && <ImpactPanel history={history} scheduleId={sid} />}
 
     {mode === 'importar' && <>
       {!schedule
