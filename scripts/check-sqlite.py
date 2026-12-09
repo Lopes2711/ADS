@@ -13,6 +13,7 @@ put('Course',d['courses'],['id','name','acronym']);put('Shift',d['shifts'],['id'
 put('Lesson',[dict(l,scheduleId='base') for l in d['lessons']],['id','sourceKey','date','startTime','endTime','shiftId','roomId','sourceRoom','enrolled','requirement','groups','degreeSource','scheduleId'])
 source_id=db.execute('SELECT id FROM Lesson WHERE scheduleId=? LIMIT 1',('base',)).fetchone()[0]
 source_key=db.execute('SELECT sourceKey FROM Lesson WHERE id=?',(source_id,)).fetchone()[0]
+copy_key=db.execute('SELECT sourceKey FROM Lesson WHERE scheduleId=? AND id<>? LIMIT 1',('base',source_id)).fetchone()[0]
 db.execute('INSERT INTO Rule (id,code,name,description) VALUES (?,?,?,?)',('old','PROFESSOR_OVERLAP','Legado','Legado'))
 db.execute('INSERT INTO Violation (id,description,severity,ruleCode,scheduleId,lessonId) VALUES (?,?,?,?,?,?)',('legacy','Legado','ERRO','PROFESSOR_OVERLAP','base',source_id))
 legacy=json.dumps({'findings':[{'code':'PROFESSOR_OVERLAP'}],'metrics':[{'code':'PROFESSOR_OVERLAP'},{'code':'ROOM_CAPACITY'}]})
@@ -55,6 +56,6 @@ assert db.execute('SELECT COUNT(*) FROM Lesson a JOIN Lesson b ON a.id=b.id WHER
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=? AND (sourceKey IS NULL OR firstSemester IS NULL OR searchText=\'\')',('variant',)).fetchone()[0]==0
 original={key:(semester,text,teacher) for key,semester,text,teacher in db.execute('SELECT sourceKey,firstSemester,searchText,teacherName FROM Lesson WHERE scheduleId=?',('base',))}
 assert all(original[key]==(semester,text,teacher) for key,semester,text,teacher in db.execute('SELECT sourceKey,firstSemester,searchText,teacherName FROM Lesson WHERE scheduleId=?',('variant',)))
-assert db.execute('SELECT teacherName FROM Lesson WHERE scheduleId=? AND sourceKey=?',('variant',source_key)).fetchone()[0] == 'Docente de teste'
+assert db.execute('SELECT teacherName FROM Lesson WHERE scheduleId=? AND sourceKey=?',('variant',copy_key)).fetchone()[0] == 'Docente de teste'
 assert not db.execute('PRAGMA foreign_key_check').fetchall()
 print('Cópia SQL: 26 002 aulas inalteradas; semestre e pesquisa preservados; original intacto.')
