@@ -30,6 +30,21 @@ test('salas elegíveis por capacidade, tipo, ocupação', () => {
     assert.deepEqual(suggestions(a, rooms, [a, l('b', '09:30', '10:30')]).map(r => r.id), ['big']);
 });
 test('aula sem necessidade de sala', () => assert.equal(evaluate([l('a', '09:00', '10:00', { requirement: 'Não necessita de sala', room: null, roomId: null })], [p('MISSING_ROOM')]).findings.length, 0));
+test('docente atribuído a turnos diferentes não pode ter aulas simultâneas', () => {
+    const a = l('a', '09:00', '10:00', { shiftId: 's1', teacherName: 'Ana Costa' });
+    const b = l('b', '09:30', '10:30', { shiftId: 's2', teacherName: 'ana costa' });
+    const result = evaluate([a, b], [p('TEACHER_OVERLAP')]);
+    assert.equal(result.findings.length, 1);
+    assert.equal(result.findings[0].code, 'TEACHER_OVERLAP');
+    assert.equal(result.metrics[0].evaluated, 2);
+    assert.equal(result.metrics[0].violations, 2);
+    assert.equal(result.metrics[0].rate, 100);
+});
+test('sem docente atribuído, conflitos de docentes não são presumidos', () => {
+    const result = evaluate([l('a', '09:00', '10:00'), l('b', '09:30', '10:30', { shiftId: 's2' })], [p('TEACHER_OVERLAP')]);
+    assert.equal(result.findings.length, 0);
+    assert.equal(result.metrics[0].rate, null);
+});
 test('regra desligada e gravidade configurável', () => {
     const a = l('a', '09:00', '13:00');
     assert.equal(evaluate([a], [{ ...p('MAX_3H_CONSECUTIVAS'), isActive: false }]).findings.length, 0);
