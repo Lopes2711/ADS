@@ -21,7 +21,7 @@ db.execute('INSERT INTO ScheduleChange (id,scheduleId,kind,detail,beforeJson,aft
 # Existing databases already have the academic-calendar migration, so the upgrade
 # script reapplies its legacy cleanup statements before the next migration.
 academic_sql = (root/'prisma/migrations/20261208020000_academic_calendar/migration.sql').read_text(encoding='utf-8')
-cleanup_sql = "\\n".join(line for line in academic_sql.splitlines() if line.startswith(("DELETE FROM", 'UPDATE "ScheduleChange"')))
+cleanup_sql = "\n".join(line for line in academic_sql.splitlines() if line.startswith(("DELETE FROM", 'UPDATE "ScheduleChange"')))
 db.executescript(cleanup_sql)
 db.executescript(migrations[-2].read_text(encoding="utf-8"))
 assert db.execute('SELECT COUNT(*) FROM Lesson').fetchone()[0]==len(d['lessons'])
