@@ -78,7 +78,7 @@ export async function view(mode: Mode, query: Query) {
     const q = query.q?.trim().slice(0, 160);
     if (q)
         where.searchText = { contains: searchFold(q) };
-    if (query.day && /^\\d{4}-\\d{2}-\\d{2}$/.test(query.day)) {
+    if (query.day && /^\d{4}-\d{2}-\d{2}$/.test(query.day)) {
         const d = new Date(query.day + 'T00:00:00Z');
         if (Number.isFinite(+d))
             where.startTime = { gte: d, lt: new Date(+d + 86400000) };
