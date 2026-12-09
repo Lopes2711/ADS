@@ -30,7 +30,6 @@ db.execute('INSERT INTO ScheduleChange (id,scheduleId,kind,detail,beforeJson,aft
 academic_sql = (root/'prisma/migrations/20261208020000_academic_calendar/migration.sql').read_text(encoding='utf-8')
 cleanup_sql = "\n".join(line for line in academic_sql.splitlines() if line.startswith(("DELETE FROM", 'UPDATE "ScheduleChange"')))
 db.executescript(cleanup_sql)
-db.executescript(migrations[-2].read_text(encoding="utf-8"))
 assert db.execute('SELECT COUNT(*) FROM Lesson').fetchone()[0]==len(d['lessons'])
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 assert not db.execute("SELECT 1 FROM Rule WHERE code LIKE '%PROFESSOR%'").fetchall()
@@ -70,6 +69,11 @@ db.execute('UPDATE Lesson SET semester=? WHERE id=?', (2 if expected else 1, sou
 iso_day = db.execute('SELECT substr(date,1,10) FROM Lesson WHERE id=?', (source_id,)).fetchone()[0]
 ms = int(__import__('datetime').datetime.fromisoformat(iso_day+'T00:00:00+00:00').timestamp()*1000)
 db.execute('UPDATE Lesson SET date=? WHERE id=?', (ms, source_id))
+# Apply the binary-semester migration after deliberately corrupting the legacy value.
+db.executescript(migrations[-2].read_text(encoding='utf-8'))
+assert db.execute('SELECT firstSemester FROM Lesson WHERE id=?', (source_id,)).fetchone()[0] == expected
+assert db.execute('SELECT COUNT(*) FROM Lesson WHERE firstSemester NOT IN (0,1) OR firstSemester IS NULL').fetchone()[0] == 0
+# The final migration adds versioned teacher assignment.
 db.executescript(migrations[-1].read_text(encoding='utf-8'))
 assert 'teacherName' in {row[1] for row in db.execute('PRAGMA table_info("Lesson")')}
 assert db.execute('SELECT COUNT(*) FROM Rule WHERE code=?', ('TEACHER_OVERLAP',)).fetchone()[0] == 1
