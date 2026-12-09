@@ -128,6 +128,7 @@ model Lesson {
   requirement          String?
   groups               String?
   degreeSource         String?
+  teacherName          String?     // Docente atribuído à ocorrência/turno (R8)
   firstSemester        Int?        // 1 = primeiro semestre; 0 = segundo; NULL = por classificar
   searchText           String      @default("")
   generationUnresolved Boolean     @default(false) // Falta de solução registada na geração desta versão
