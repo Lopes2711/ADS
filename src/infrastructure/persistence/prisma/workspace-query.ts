@@ -93,7 +93,7 @@ export async function view(mode: Mode, query: Query) {
             : [],
         mode === 'alocacao' && query.lesson ? prisma.room.findMany({ include: { features: true } }) : [],
         query.lesson && showList ? prisma.lesson.findFirst({ where: { id: query.lesson, scheduleId: sid }, include }) : null,
-        ['horarios', 'mudancas'].includes(mode) && current?.parentId
+        ['horarios', 'mudancas', 'alocacao'].includes(mode) && current?.parentId
             ? prisma.scheduleChange.findFirst({
                 where: { scheduleId: sid },
                 orderBy: { createdAt: 'desc' },
