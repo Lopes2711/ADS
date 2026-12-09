@@ -3,13 +3,14 @@ import { redirect } from 'next/navigation';
 import { PAGE_SIZE, type Query, type Mode } from '@/application/contracts/workspace';
 import { adsService } from '@/infrastructure/composition';
 import { suggestions, enrolled, noRoom } from '@/domain/scheduling';
-import { changeAction } from '@/app/actions';
-import { PendingButton, SplitForm, ConfigureCalendarForm, ImportCalendarForm } from './components/Pending';
+import { changeAction, ruleAction } from '@/app/actions';
+import { PendingButton, SplitForm, ConfigureCalendarForm, ImportCalendarForm, GenerateForm } from './components/Pending';
 
 const labels: Record<string, string> = {
   MAX_3H_CONSECUTIVAS: 'Aulas consecutivas da mesma UC',
   SHIFT_OVERLAP: 'Sobreposição do mesmo turno',
   GROUP_OVERLAP: 'Sobreposição da mesma turma',
+  TEACHER_OVERLAP: 'Sobreposição do mesmo docente',
   ROOM_OVERLAP: 'Sobreposição de salas',
   ROOM_CAPACITY: 'Capacidade insuficiente',
   ROOM_TYPE: 'Requisito de sala não cumprido',
@@ -26,19 +27,30 @@ const displayGroup = (value: string | null | undefined) =>
 
 export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
   const view = await adsService.workspace(mode, query);
-  const { calendar, schedule, schedules, sid, count, page, lessons, rooms, selected, neighbors, evaluation } = view;
+  const { calendar, schedule, schedules, sid, count, page, lessons, rules, rooms, selected, neighbors, evaluation } = view;
 
   if (!schedule && mode !== 'importar') redirect('/importar');
 
+  const creatingSchedule = mode === 'horarios' && query.new === '1';
   const base = mode === 'alocacao' ? '/alocacao' : mode === 'mudancas' ? '/simulacoes' : mode === 'importar' ? '/importar' : '/horarios';
-  const title = mode === 'alocacao' ? 'Salas' : mode === 'mudancas' ? 'Alterações' : mode === 'importar' ? 'Configuração inicial' : 'Horários';
-  const description = mode === 'alocacao'
-    ? 'Seleciona uma aula para encontrar e atribuir uma sala compatível.'
-    : mode === 'mudancas'
-      ? 'Seleciona uma aula para alterar os inscritos, o horário ou dividir o turno.'
-      : mode === 'importar'
-        ? 'Importa os dados de origem e define o calendário académico.'
-        : 'Consulta as aulas e valida o cumprimento das regras do horário.';
+  const title = creatingSchedule
+    ? 'Criar horário'
+    : mode === 'alocacao'
+      ? 'Salas'
+      : mode === 'mudancas'
+        ? 'Alterações'
+        : mode === 'importar'
+          ? 'Configuração inicial'
+          : 'Horários';
+  const description = creatingSchedule
+    ? 'Gera uma nova versão a partir de um horário existente, sem alterar a versão de origem.'
+    : mode === 'alocacao'
+      ? 'Seleciona uma aula para encontrar e atribuir uma sala compatível.'
+      : mode === 'mudancas'
+        ? 'Altera os inscritos, o horário, o docente ou divide um turno.'
+        : mode === 'importar'
+          ? 'Importa os dados de origem e define o calendário académico.'
+          : 'Consulta as aulas, valida as regras e cria novas versões.';
 
   const href = (extra: Query) => {
     const params = new URLSearchParams();
@@ -68,16 +80,17 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
         <p className="subtitle">{description}</p>
       </div>
       {schedule && <div className="schedule-switcher">
-        <form action={base} method="get">
+        {!creatingSchedule && <form action={base} method="get">
           <label>
-            <span>Versão ativa nesta área</span>
+            <span>Versão de horário</span>
             <select name="schedule" defaultValue={sid}>
               {schedules.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
           <button type="submit" className="secondary">Abrir</button>
-        </form>
-        <Link href="/comparar">Comparar versões</Link>
+        </form>}
+        {mode === 'horarios' && !creatingSchedule && <Link className="primary" href={'/gerar?schedule=' + sid}>Criar horário</Link>}
+        {!creatingSchedule && <Link href="/comparar">Comparar versões</Link>}
       </div>}
     </div>
 
@@ -100,7 +113,12 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
           </section>}
     </>}
 
-    {mode !== 'importar' && <>
+    {creatingSchedule && schedule && <>
+      <GenerateForm key={sid} schedule={sid} />
+      <Link href={'/horarios?schedule=' + sid} className="clear-link">Cancelar e voltar ao horário</Link>
+    </>}
+
+    {mode !== 'importar' && !creatingSchedule && <>
       {!calendar && <p className="notice">Falta definir o calendário académico. <Link href={'/importar?schedule=' + sid}>Definir calendário</Link>.</p>}
 
       <section className="panel">
@@ -115,7 +133,7 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
           <input type="hidden" name="schedule" value={sid} />
           <label className="search-field">
             <span>Pesquisar</span>
-            <input name="q" defaultValue={query.q} placeholder="UC, turno, turma ou sala" />
+            <input name="q" defaultValue={query.q} placeholder="UC, turno, turma, sala ou docente" />
           </label>
           <label>
             <span>Data</span>
@@ -128,13 +146,14 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
         {lessons.length === 0 ? <div className="empty-state"><p>Não foram encontradas aulas com estes filtros.</p></div> : <div className="table-scroll">
           <table className="lesson-table">
             <thead>
-              <tr><th>Data e hora</th><th>Unidade curricular / turno</th><th>Turma / inscritos</th><th>Sala</th><th></th></tr>
+              <tr><th>Data e hora</th><th>Unidade curricular / turno</th><th>Turma / inscritos</th><th>Docente</th><th>Sala</th><th></th></tr>
             </thead>
             <tbody>
               {lessons.map(lesson => <tr key={lesson.id}>
                 <td><strong>{date(lesson.startTime)}</strong><span>{time(lesson.startTime)}–{time(lesson.endTime)}</span></td>
                 <td><strong>{lesson.shift.course.name}</strong><span>{lesson.shift.name}</span></td>
                 <td>{displayGroup(lesson.groups)}<span>{enrolled(lesson)} inscritos</span></td>
+                <td>{lesson.teacherName ?? 'Por atribuir'}</td>
                 <td>{lesson.room?.name ?? lesson.sourceRoom ?? 'Por atribuir'}</td>
                 <td><Link href={href({ lesson: lesson.id, roomPage: '1' })}>{mode === 'horarios' ? 'Detalhes' : 'Selecionar'}</Link></td>
               </tr>)}
@@ -153,9 +172,9 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
         <div className="panel-heading">
           <div>
             <h2>Validação de regras</h2>
-            <p className="muted">Verifica conflitos, capacidade, requisitos de sala e calendários.</p>
+            <p className="muted">Verifica conflitos de turnos, turmas, docentes e salas, capacidade, requisitos e calendários.</p>
           </div>
-          <Link className="primary" href={href({ audit: '1', page: '1', lesson: '' })}>Validar horário</Link>
+          <Link className="primary" href={href({ audit: '1', page: '1', findingPage: '1', lesson: '' })}>Validar horário</Link>
         </div>
         {!evaluation
           ? <p className="empty-state">A validação ainda não foi executada para esta versão.</p>
@@ -193,6 +212,23 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
                   </div>}
               <Link href={"/comparar?left=" + sid} className="text-link">Comparar esta versão com outra →</Link>
             </>}
+        <details className="rule-settings">
+          <summary>Configurar regras</summary>
+          <p className="muted">Ativa ou desativa regras e ajusta o limite da duração consecutiva.</p>
+          {rules.map(rule => <form action={ruleAction} key={rule.id} className="ruleline">
+            <input type="hidden" name="id" value={rule.id} />
+            <strong>{labels[rule.code] ?? rule.name}</strong>
+            <label><input type="checkbox" name="active" defaultChecked={rule.isActive} /> Ativa</label>
+            <select name="severity" defaultValue={rule.severity}>
+              <option value="ERRO">Erro</option>
+              <option value="AVISO">Aviso</option>
+            </select>
+            {rule.code === 'MAX_3H_CONSECUTIVAS' && <label>Limite (minutos)
+              <input type="number" name="minutes" min="1" max="1440" defaultValue={JSON.parse(rule.parameters ?? '{}').maxDurationMinutes ?? 180} />
+            </label>}
+            <PendingButton>Guardar</PendingButton>
+          </form>)}
+        </details>
       </section>}
 
       {selected && <section className="panel selected-lesson">
@@ -200,7 +236,7 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
           <div>
             <p className="eyebrow">AULA SELECIONADA</p>
             <h2>{selected.shift.course.name} · {selected.shift.name}</h2>
-            <p className="muted">{date(selected.startTime)} · {time(selected.startTime)}–{time(selected.endTime)} · {enrolled(selected)} inscritos</p>
+            <p className="muted">{date(selected.startTime)} · {time(selected.startTime)}–{time(selected.endTime)} · {enrolled(selected)} inscritos · {selected.teacherName ?? 'Docente por atribuir'}</p>
           </div>
           <Link href={href({ lesson: '' })} className="clear-link">Fechar</Link>
         </div>
@@ -257,8 +293,16 @@ export async function Workspace({ mode, query }: { mode: Mode; query: Query }) {
                 <PendingButton>Guardar versão</PendingButton>
               </form>
             </section>
+            <section className="editor-card">
+              <h3>Alterar docente do turno</h3>
+              <form action={changeAction} className="stack">
+                {hidden('Docente')}
+                <label>Nome do docente<input type="text" name="value" maxLength={120} defaultValue={selected.teacherName ?? ''} placeholder="Introduzir docente" required /></label>
+                <p className="muted">A alteração aplica-se a todas as aulas deste turno nesta nova versão.</p>
+                <PendingButton>Guardar versão</PendingButton>
+              </form>
+            </section>
           </div>
-          <p className="data-limitation">A origem não fornece docentes. As alterações não permitem avaliar conflitos por professor.</p>
         </>}
       </section>}
     </>}
