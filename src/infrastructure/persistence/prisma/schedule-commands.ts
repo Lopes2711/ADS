@@ -251,6 +251,16 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
                     where: { scheduleId: scenario.id, shiftId: chosen.shiftId },
                     data: { teacherName: value.trim() }
                 });
+                const teacherLessons = await t.lesson.findMany({
+                    where: { scheduleId: scenario.id, shiftId: chosen.shiftId },
+                    include
+                });
+                for (const lesson of teacherLessons) {
+                    await t.lesson.update({
+                        where: { id: lesson.id },
+                        data: { searchText: lessonSearchText(lesson) }
+                    });
+                }
             }
         }
         // Re-read only the affected dates for an ad-hoc simulation. The unchanged
