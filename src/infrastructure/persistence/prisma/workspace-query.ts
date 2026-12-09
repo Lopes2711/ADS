@@ -76,7 +76,7 @@ export async function view(mode: Mode, query: Query) {
     const [count, total, rules, rooms, selected, roomCount, range] = await Promise.all([
         showList ? prisma.lesson.count({ where }) : 0,
         mode === 'home' ? prisma.lesson.count({ where: { scheduleId: sid } }) : 0,
-        mode === 'horarios' && query.audit === '1'
+        mode === 'horarios'
             ? prisma.rule.findMany({ where: { code: { notIn: ['PROFESSOR_OVERLAP', 'OVERLAP_PROFESSOR'] } }, orderBy: { code: 'asc' } })
             : [],
         mode === 'alocacao' && query.lesson ? prisma.room.findMany({ include: { features: true } }) : [],
