@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Definitions_R4" targetNamespace="https://ads.example/bpmn">
+  <bpmn:process id="Process_R4_RoomAllocation" name="Sugerir e atribuir sala (R4)" isExecutable="false">
+    <bpmn:startEvent id="Start" name="Início"/>
+    <bpmn:userTask id="SelectLesson" name="Selecionar aula"/>
+    <bpmn:serviceTask id="LoadRequirements" name="Obter inscritos e requisitos do turno"/>
+    <bpmn:serviceTask id="FindRooms" name="Filtrar salas por capacidade, tipo e características"/>
+    <bpmn:serviceTask id="CheckAvailability" name="Verificar disponibilidade no intervalo"/>
+    <bpmn:exclusiveGateway id="HasRooms" name="Existem salas elegíveis?"/>
+    <bpmn:userTask id="ShowNone" name="Informar que não há salas elegíveis"/>
+    <bpmn:endEvent id="EndNone" name="Sem atribuição"/>
+    <bpmn:userTask id="ChooseRoom" name="Escolher sala sugerida"/>
+    <bpmn:serviceTask id="Revalidate" name="Revalidar elegibilidade no servidor"/>
+    <bpmn:exclusiveGateway id="StillValid" name="A sala continua elegível?"/>
+    <bpmn:serviceTask id="Reject" name="Rejeitar atribuição e atualizar sugestões"/>
+    <bpmn:endEvent id="EndReject" name="Atribuição não efetuada"/>
+    <bpmn:serviceTask id="CreateVersion" name="Criar nova versão e atribuir sala"/>
+    <bpmn:serviceTask id="RecordImpact" name="Registar alteração e avaliar impacto"/>
+    <bpmn:userTask id="ShowResult" name="Apresentar resultado"/>
+    <bpmn:endEvent id="End" name="Sala atribuída na nova versão"/>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="SelectLesson"/>
+    <bpmn:sequenceFlow id="F2" sourceRef="SelectLesson" targetRef="LoadRequirements"/>
+    <bpmn:sequenceFlow id="F3" sourceRef="LoadRequirements" targetRef="FindRooms"/>
+    <bpmn:sequenceFlow id="F4" sourceRef="FindRooms" targetRef="CheckAvailability"/>
+    <bpmn:sequenceFlow id="F5" sourceRef="CheckAvailability" targetRef="HasRooms"/>
+    <bpmn:sequenceFlow id="F6" sourceRef="HasRooms" targetRef="ChooseRoom" name="Sim"/>
+    <bpmn:sequenceFlow id="F7" sourceRef="HasRooms" targetRef="ShowNone" name="Não"/>
+    <bpmn:sequenceFlow id="F8" sourceRef="ShowNone" targetRef="EndNone"/>
+    <bpmn:sequenceFlow id="F9" sourceRef="ChooseRoom" targetRef="Revalidate"/>
+    <bpmn:sequenceFlow id="F10" sourceRef="Revalidate" targetRef="StillValid"/>
+    <bpmn:sequenceFlow id="F11" sourceRef="StillValid" targetRef="CreateVersion" name="Sim"/>
+    <bpmn:sequenceFlow id="F12" sourceRef="StillValid" targetRef="Reject" name="Não"/>
+    <bpmn:sequenceFlow id="F13" sourceRef="Reject" targetRef="EndReject"/>
+    <bpmn:sequenceFlow id="F14" sourceRef="CreateVersion" targetRef="RecordImpact"/>
+    <bpmn:sequenceFlow id="F15" sourceRef="RecordImpact" targetRef="ShowResult"/>
+    <bpmn:sequenceFlow id="F16" sourceRef="ShowResult" targetRef="End"/>
+  </bpmn:process>
+</bpmn:definitions>
