@@ -41,6 +41,8 @@ iso_day = db.execute('SELECT substr(date,1,10) FROM Lesson WHERE id=?', (source_
 ms = int(__import__('datetime').datetime.fromisoformat(iso_day+'T00:00:00+00:00').timestamp()*1000)
 db.execute('UPDATE Lesson SET date=? WHERE id=?', (ms, source_id))
 db.executescript(migrations[-1].read_text(encoding='utf-8'))
+assert 'teacherName' in {row[1] for row in db.execute('PRAGMA table_info("Lesson")')}
+db.execute('UPDATE Lesson SET teacherName=? WHERE id=?', ('Docente de teste', source_id))
 assert db.execute('SELECT firstSemester FROM Lesson WHERE id=?', (source_id,)).fetchone()[0] == expected
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE firstSemester NOT IN (0,1) OR firstSemester IS NULL').fetchone()[0] == 0
 db.execute('INSERT INTO Schedule (id,name,isMain,parentId,updatedAt,calendarJson) VALUES (?,?,?,?,CURRENT_TIMESTAMP,?)',('variant','Alteração',0,'base',cal))
@@ -50,7 +52,8 @@ assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=?',('variant',))
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=?',('base',)).fetchone()[0]==len(d['lessons'])
 assert db.execute('SELECT COUNT(*) FROM Lesson a JOIN Lesson b ON a.id=b.id WHERE a.scheduleId=? AND b.scheduleId=?',('base','variant')).fetchone()[0]==0
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=? AND (sourceKey IS NULL OR firstSemester IS NULL OR searchText=\'\')',('variant',)).fetchone()[0]==0
-original={key:(semester,text) for key,semester,text in db.execute('SELECT sourceKey,firstSemester,searchText FROM Lesson WHERE scheduleId=?',('base',))}
-assert all(original[key]==(semester,text) for key,semester,text in db.execute('SELECT sourceKey,firstSemester,searchText FROM Lesson WHERE scheduleId=?',('variant',)))
+original={key:(semester,text,teacher) for key,semester,text,teacher in db.execute('SELECT sourceKey,firstSemester,searchText,teacherName FROM Lesson WHERE scheduleId=?',('base',))}
+assert all(original[key]==(semester,text,teacher) for key,semester,text,teacher in db.execute('SELECT sourceKey,firstSemester,searchText,teacherName FROM Lesson WHERE scheduleId=?',('variant',)))
+assert db.execute('SELECT teacherName FROM Lesson WHERE scheduleId=? AND sourceKey=?',('variant',source_key)).fetchone()[0] == 'Docente de teste'
 assert not db.execute('PRAGMA foreign_key_check').fetchall()
 print('Cópia SQL: 26 002 aulas inalteradas; semestre e pesquisa preservados; original intacto.')
