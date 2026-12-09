@@ -60,6 +60,9 @@ def upgrade(db):
     if "firstSemester" not in columns(db, "Lesson"):
         atomic_sql(db, migration_sql("20261208030000_binary_semester"))
 
+    if "teacherName" not in columns(db, "Lesson"):
+        atomic_sql(db, migration_sql("20261209010000_teacher_assignment"))
+
     rows = db.execute('''
         SELECT l.id, s.name, c.name, COALESCE(r.name, l.sourceRoom),
                l.groups, l.degreeSource
