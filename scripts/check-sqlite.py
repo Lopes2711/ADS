@@ -45,9 +45,18 @@ db.execute("""
 assert db.execute('SELECT generationUnresolved FROM Lesson WHERE id=?',(source_id,)).fetchone()[0]==1
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE generationUnresolved=1').fetchone()[0]==1
 fold=lambda s: ''.join(c for c in unicodedata.normalize('NFD',s or '') if not unicodedata.category(c).startswith('M')).lower().strip()
-name=db.execute('SELECT c.name FROM Course c JOIN Shift s ON s.courseId=c.id JOIN Lesson l ON l.shiftId=s.id WHERE l.scheduleId=? AND c.name LIKE ? LIMIT 1',('base','%Gestão%')).fetchone()[0]
-assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=? AND instr(searchText,?)>0',('base',fold(name))).fetchone()[0]>0
-assert len(db.execute('SELECT id FROM Lesson WHERE scheduleId=? AND instr(searchText,?)>0 ORDER BY startTime LIMIT 10',('base','gestao')).fetchall())==10
+candidates=db.execute('''
+ SELECT c.name, COUNT(*) AS occurrences
+ FROM Course c JOIN Shift s ON s.courseId=c.id JOIN Lesson l ON l.shiftId=s.id
+ WHERE l.scheduleId=?
+ GROUP BY c.id HAVING COUNT(*)>=10
+ ORDER BY occurrences DESC
+''',('base',)).fetchall()
+assert candidates
+name=next((candidate for candidate,_ in candidates if fold(candidate)!=candidate.lower()), candidates[0][0])
+assert fold(name)!=name.lower()
+assert db.execute('SELECT COUNT(*) FROM Lesson WHERE scheduleId=? AND instr(searchText,?)>0',('base',fold(name))).fetchone()[0]>=10
+assert len(db.execute('SELECT id FROM Lesson WHERE scheduleId=? AND instr(searchText,?)>0 ORDER BY startTime LIMIT 10',('base',fold(name))).fetchall())==10
 print(f'SQLite: {len(migrations)} migrações; {len(d["lessons"])} aulas preservadas, pesquisa sem acentos, 10 resultados, limpeza da regra antiga e histórico OK.')
 cal=(root/'tests/source-calendar.example.json').read_text(encoding="utf-8");db.execute('UPDATE Schedule SET calendarJson=? WHERE id=?',(cal,'base'))
 db.execute("UPDATE Lesson SET semester=CASE WHEN substr(startTime,1,10)<='2023-01-31' THEN 1 ELSE 2 END WHERE scheduleId='base'")
