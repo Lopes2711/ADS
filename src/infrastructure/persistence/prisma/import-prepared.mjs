@@ -1,5 +1,5 @@
 import { classifySemesters, validateAcademicCalendar, validateBreakTargets, lessonSearchText } from '../../../domain/scheduling/engine.ts';
-const rules = [['MAX_3H_CONSECUTIVAS', 'Duração consecutiva da UC', 'ERRO'], ['SHIFT_OVERLAP', 'Conflito de turnos', 'ERRO'], ['GROUP_OVERLAP', 'Conflito de turmas', 'ERRO'], ['ROOM_OVERLAP', 'Conflito de salas', 'ERRO'], ['ROOM_CAPACITY', 'Capacidade', 'ERRO'], ['ROOM_TYPE', 'Características da sala', 'ERRO'], ['MISSING_ROOM', 'Sala não atribuída', 'AVISO'], ['INVALID_INTERVAL', 'Intervalo inválido', 'ERRO']];
+const rules = [['MAX_3H_CONSECUTIVAS', 'Duração consecutiva da UC', 'ERRO'], ['SHIFT_OVERLAP', 'Conflito de turnos', 'ERRO'], ['GROUP_OVERLAP', 'Conflito de turmas', 'ERRO'], ['ROOM_OVERLAP', 'Conflito de salas', 'ERRO'], ['ROOM_CAPACITY', 'Capacidade', 'ERRO'], ['ROOM_TYPE', 'Características da sala', 'ERRO'], ['MISSING_ROOM', 'Sala não atribuída', 'AVISO'], ['INVALID_INTERVAL', 'Intervalo inválido', 'ERRO'], ['TEACHER_OVERLAP', 'Conflito de docentes', 'ERRO']];
 export async function importPrepared(p, data, rawCalendar) {
     const calendar = validateAcademicCalendar(rawCalendar);
     const courses = new Map(data.courses.map(c => [c.id, c]));
