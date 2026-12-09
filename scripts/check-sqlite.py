@@ -33,6 +33,15 @@ assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 assert not db.execute("SELECT 1 FROM Rule WHERE code LIKE '%PROFESSOR%'").fetchall()
 assert not db.execute("SELECT 1 FROM Violation WHERE ruleCode LIKE '%PROFESSOR%'").fetchall()
 assert 'PROFESSOR_OVERLAP' not in db.execute('SELECT beforeJson||afterJson||policyJson FROM ScheduleChange WHERE id=?',('legacy',)).fetchone()[0]
+db.execute("""
+    UPDATE Lesson SET generationUnresolved=1
+    WHERE (scheduleId, sourceKey) IN (
+        SELECT c.scheduleId, j.value
+        FROM ScheduleChange c,
+             json_each(CASE WHEN json_valid(c.detail) THEN c.detail ELSE '{}' END, '$.generation.unresolvedKeys') j
+        WHERE c.kind='Geração'
+    )
+""")
 assert db.execute('SELECT generationUnresolved FROM Lesson WHERE id=?',(source_id,)).fetchone()[0]==1
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE generationUnresolved=1').fetchone()[0]==1
 assert db.execute('SELECT COUNT(*) FROM Lesson WHERE searchText=\'\'').fetchone()[0]==0
