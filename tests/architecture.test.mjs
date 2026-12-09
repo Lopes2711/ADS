@@ -95,3 +95,32 @@ test('simulações ad hoc só carregam e reavaliam as datas afetadas', async () 
   assert.match(source, /where: \{ scheduleId, OR: dayRanges \}/);
   assert.match(source, /const newer = generationMode\s*\?\s*await snapshot\(scenario\.id, t\)/);
 });
+
+test('a pasta docs não contém documentação Markdown da aplicação', async () => {
+  const entries = await readdir(join(root, 'docs'));
+  assert.equal(entries.some(entry => entry.toLowerCase().endsWith('.md')), false);
+});
+
+test('R2, R4 e R8 mantêm os fluxos funcionais e a criação de horários', async () => {
+  const [workspace, commands, engine, rulesQuery, compareUi, compareQuery] = await Promise.all([
+    read('src/features/workspace/Workspace.tsx'),
+    read('src/infrastructure/persistence/prisma/schedule-commands.ts'),
+    read('src/domain/scheduling/engine.ts'),
+    read('src/infrastructure/persistence/prisma/workspace-query.ts'),
+    read('src/features/comparison/CompareWorkspace.tsx'),
+    read('src/domain/scheduling/comparison.ts')
+  ]);
+
+  assert.match(workspace, /GenerateForm/);
+  assert.match(commands, /kind === 'Geração'/);
+  assert.match(workspace, /Validar horário/);
+  assert.match(workspace, /Configurar regras/);
+  assert.match(workspace, /Atribuir sala/);
+  assert.match(workspace, /Desdobrar turno/);
+  assert.match(workspace, /Alterar docente do turno/);
+  assert.match(engine, /TEACHER_OVERLAP/);
+  assert.match(rulesQuery, /selectSchedulePair/);
+  assert.match(compareUi, /name="left"/);
+  assert.match(compareUi, /name="right"/);
+  assert.match(compareQuery, /Seleciona duas versões diferentes/);
+});
