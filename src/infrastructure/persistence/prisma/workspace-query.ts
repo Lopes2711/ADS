@@ -3,6 +3,7 @@ import { include, snapshot } from './schedule-commands.ts';
 import { evaluate, parseAcademicCalendar, searchFold, type LessonData } from '../../../domain/scheduling/engine.ts';
 import type { Prisma } from '@prisma/client';
 import { PAGE_SIZE, type Mode, type Query, type ScheduleComparisonView } from '../../../application/contracts/workspace.ts';
+import { selectSchedulePair } from '../../../domain/scheduling/comparison.ts';
 
 const cache = new Map<string, Promise<ReturnType<typeof evaluate>>>();
 
@@ -27,27 +28,14 @@ export async function compareSchedules(leftId?: string, rightId?: string): Promi
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
     });
 
-    const requestedLeft = leftId ? schedules.find(s => s.id === leftId) : undefined;
-    const requestedRight = rightId ? schedules.find(s => s.id === rightId) : undefined;
-
-    if (leftId && !requestedLeft) {
-        return { schedules, left: null, right: null, error: 'O horário A já não existe. Escolhe outra versão.' };
+    const pair = selectSchedulePair(schedules, leftId, rightId);
+    if (pair.error) {
+        return { schedules, left: null, right: null, error: pair.error };
     }
-    if (rightId && !requestedRight) {
-        return { schedules, left: null, right: null, error: 'O horário B já não existe. Escolhe outra versão.' };
-    }
-
-    const left = requestedLeft
-        ?? schedules.find(s => s.id !== requestedRight?.id)
-        ?? schedules[0];
-    const right = requestedRight
-        ?? schedules.find(s => s.id !== left?.id);
+    const { left, right } = pair;
 
     if (!left || !right) {
         return { schedules, left: null, right: null };
-    }
-    if (left.id === right.id) {
-        return { schedules, left: null, right: null, error: 'Seleciona duas versões diferentes para comparar.' };
     }
 
     try {
