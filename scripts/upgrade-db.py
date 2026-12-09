@@ -74,7 +74,7 @@ def upgrade(db):
 
     rows = db.execute('''
         SELECT l.id, s.name, c.name, COALESCE(r.name, l.sourceRoom),
-               l.groups, l.degreeSource
+               l.groups, l.degreeSource, COALESCE(l.teacherName, '')
         FROM Lesson l
         JOIN Shift s ON s.id = l.shiftId
         JOIN Course c ON c.id = s.courseId
