@@ -13,6 +13,7 @@ export type LessonData = {
     firstSemester?: number | null;
     date?: Date | string;
     degreeSource?: string | null;
+    teacherName?: string | null;
     startTime: Date;
     endTime: Date;
     shiftId: string;
@@ -216,6 +217,8 @@ export function evaluate(lessons: LessonData[], policy: Policy[], academic?: Aca
         days.get(day)!.push(l);
         for (const code of ['SHIFT_OVERLAP', 'MAX_3H_CONSECUTIVAS'])
             mark(code, l);
+        if (l.teacherName?.trim())
+            mark('TEACHER_OVERLAP', l);
         if (groups(l).length)
             mark('GROUP_OVERLAP', l);
         if (l.room)
@@ -262,6 +265,8 @@ export function evaluate(lessons: LessonData[], policy: Policy[], academic?: Aca
                     add('SHIFT_OVERLAP', a, 'Turno em duas aulas simultâneas', b);
                 if (shareGroup(a, b))
                     add('GROUP_OVERLAP', a, 'Turma em duas aulas simultâneas', b);
+                if (a.teacherName?.trim() && b.teacherName?.trim() && searchFold(a.teacherName) === searchFold(b.teacherName))
+                    add('TEACHER_OVERLAP', a, 'Docente atribuído a duas aulas simultâneas', b);
             }
         }
     }
