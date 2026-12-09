@@ -11,9 +11,11 @@ put('RoomFeature',d['features'],['id','name']);put('Room',d['rooms'],['id','name
 for r in d['rooms']:db.executemany('INSERT INTO "_RoomFeatures" ("A","B") VALUES (?,?)',[(r['id'],fids[f]) for f in r['featureNames']])
 put('Course',d['courses'],['id','name','acronym']);put('Shift',d['shifts'],['id','name','courseId','enrolledStudents']);db.execute('INSERT INTO "Schedule" ("id","name","isMain","updatedAt") VALUES (?,?,?,CURRENT_TIMESTAMP)',('base','Histórico',1))
 put('Lesson',[dict(l,scheduleId='base') for l in d['lessons']],['id','sourceKey','date','startTime','endTime','shiftId','roomId','sourceRoom','enrolled','requirement','groups','degreeSource','scheduleId'])
-source_id=db.execute('SELECT id FROM Lesson WHERE scheduleId=? LIMIT 1',('base',)).fetchone()[0]
+source_shift=db.execute('SELECT shiftId FROM Lesson WHERE scheduleId=? GROUP BY shiftId HAVING COUNT(*)>1 ORDER BY COUNT(*) DESC LIMIT 1',('base',)).fetchone()
+assert source_shift is not None
+source_shift=source_shift[0]
+source_id=db.execute('SELECT id FROM Lesson WHERE scheduleId=? AND shiftId=? LIMIT 1',('base',source_shift)).fetchone()[0]
 source_key=db.execute('SELECT sourceKey FROM Lesson WHERE id=?',(source_id,)).fetchone()[0]
-source_shift=db.execute('SELECT shiftId FROM Lesson WHERE id=?',(source_id,)).fetchone()[0]
 copy_key=db.execute('SELECT sourceKey FROM Lesson WHERE scheduleId=? AND id<>? AND shiftId=? LIMIT 1',('base',source_id,source_shift)).fetchone()[0]
 assert copy_key is not None
 db.execute('INSERT INTO Rule (id,code,name,description) VALUES (?,?,?,?)',('old','PROFESSOR_OVERLAP','Legado','Legado'))
