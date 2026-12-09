@@ -44,6 +44,14 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
                 if (!options.same && /^\\d{4}-\\d{2}-\\d{2}$/.test(options.day))
                     affectedDays.add(options.day);
             }
+            if (kind === 'Docente') {
+                const shiftOccurrences = await t.lesson.findMany({
+                    where: { scheduleId, shiftId: chosen.shiftId },
+                    select: { startTime: true }
+                });
+                for (const occurrence of shiftOccurrences)
+                    affectedDays.add(occurrence.startTime.toISOString().slice(0, 10));
+            }
 
             const dayRanges = [...affectedDays].map(day => {
                 const start = new Date(day + 'T00:00:00.000Z');
@@ -82,6 +90,7 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
             groups: lesson.groups,
             sourceRoom: lesson.sourceRoom,
             degreeSource: lesson.degreeSource,
+            teacherName: lesson.teacherName ?? null,
             firstSemester: lesson.firstSemester,
             searchText: lessonSearchText(lesson),
             generationUnresolved: false
@@ -128,6 +137,14 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
                 throw Error('Sala não elegível');
             copy.roomId = value;
             copy.sourceRoom = null;
+        }
+        else if (kind === 'Docente') {
+            assertCalendar(chosen.startTime, chosen.endTime);
+            assertAcademic(chosen, calendar);
+            const teacherName = value.trim();
+            if (!teacherName || teacherName.length > 120)
+                throw Error('Indique o nome do docente (até 120 caracteres).');
+            copy.teacherName = teacherName;
         }
         else if (kind === 'Inscritos') {
             assertCalendar(chosen.startTime, chosen.endTime);
@@ -212,7 +229,7 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
         else {
             // Copy unchanged rows entirely inside SQLite. No per-row JS/ORM insertion for ad-hoc changes.
             // Stable sourceKey is used in the audit; new row IDs are deliberately distinct per version.
-            await t.$executeRaw`INSERT INTO "Lesson" ("id","date","startTime","endTime","scheduleId","shiftId","roomId","sourceKey","sourceRoom","enrolled","requirement","groups","degreeSource","firstSemester","searchText","generationUnresolved") SELECT lower(hex(randomblob(16))),"date","startTime","endTime",${scenario.id},"shiftId","roomId",COALESCE("sourceKey","id"),"sourceRoom","enrolled","requirement","groups","degreeSource","firstSemester","searchText","generationUnresolved" FROM "Lesson" WHERE "scheduleId"=${base.id} AND "id"<>${chosen.id}`;
+            await t.$executeRaw`INSERT INTO "Lesson" ("id","date","startTime","endTime","scheduleId","shiftId","roomId","sourceKey","sourceRoom","enrolled","requirement","groups","degreeSource","teacherName","firstSemester","searchText","generationUnresolved") SELECT lower(hex(randomblob(16))),"date","startTime","endTime",${scenario.id},"shiftId","roomId",COALESCE("sourceKey","id"),"sourceRoom","enrolled","requirement","groups","degreeSource","teacherName","firstSemester","searchText","generationUnresolved" FROM "Lesson" WHERE "scheduleId"=${base.id} AND "id"<>${chosen.id}`;
             const edited = [copy, ...additionalCopies];
             for (const row of edited) {
                 const shift = await t.shift.findUniqueOrThrow({ where: { id: row.shiftId }, include: { course: true } });
@@ -229,6 +246,12 @@ export async function change(scheduleId: string, lessonId: string, kind: string,
                 });
             }
             await t.lesson.createMany({ data: edited });
+            if (kind === 'Docente') {
+                await t.lesson.updateMany({
+                    where: { scheduleId: scenario.id, shiftId: chosen.shiftId },
+                    data: { teacherName: value.trim() }
+                });
+            }
         }
         // Re-read only the affected dates for an ad-hoc simulation. The unchanged
         // rows were copied in SQLite and do not need to be hydrated into Node.js.
