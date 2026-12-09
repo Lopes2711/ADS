@@ -45,7 +45,7 @@ export async function ruleAction(form: FormData) {
     severity: String(form.get('severity') ?? ''),
     minutes: minutesValue === null ? undefined : Number(minutesValue)
   });
-  revalidatePath('/regras');
+  revalidatePath('/horarios');
 }
 
 export async function generateAction(
@@ -75,7 +75,8 @@ export async function generateAction(
     };
   }
 
-  redirect('/horarios?schedule=' + id + '&impact=1');
+  revalidatePath('/', 'layout');
+  redirect('/horarios?schedule=' + id);
 }
 
 export async function configureCalendarAction(
