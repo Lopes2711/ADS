@@ -124,3 +124,11 @@ test('R2, R4 e R8 mantêm os fluxos funcionais e a criação de horários', asyn
   assert.match(compareUi, /name="right"/);
   assert.match(compareQuery, /Seleciona duas versões diferentes/);
 });
+
+test('a limpeza de versões preserva horários principais e cria backup', async () => {
+  const source = await read('scripts/cleanup-derived-schedules.py');
+  assert.match(source, /WHERE "isMain" = 1/);
+  assert.match(source, /DELETE FROM "Schedule" WHERE "isMain" = 0/);
+  assert.match(source, /db\.backup\(destination\)/);
+  assert.match(source, /remaining_lesson_counts != original_lesson_counts/);
+});
