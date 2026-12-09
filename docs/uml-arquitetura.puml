@@ -1,0 +1,58 @@
+@startuml
+title Gestão de Horários ISCTE — Arquitetura em camadas
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+
+package "Apresentação / Entrada" {
+  [Next.js App Router\nPáginas e rotas] as Web
+  [React Features\nWorkspace] as Workspace
+  [React Feature\nCompareWorkspace] as Compare
+  [Server Actions\nactions.ts] as Actions
+}
+
+package "Aplicação" {
+  [AdsService] as Service
+  interface "AdsRepository" as Port
+  [Contratos e DTOs\nWorkspaceView / Commands] as DTO
+}
+
+package "Domínio" {
+  [Scheduling Engine\nregras, auditoria, salas] as Engine
+  [Operações de horário\nmove / split / generate] as Operations
+  [Modelos de domínio\nLessonData, RoomData, Rule] as DomainModels
+}
+
+package "Infraestrutura" {
+  [PrismaAdsRepository] as Repository
+  [Workspace Queries] as Queries
+  [Schedule Commands] as Commands
+  database "SQLite" as DB
+  [Migrações e scripts\nimportação / auditoria] as Scripts
+}
+
+Web --> Workspace
+Web --> Compare
+Workspace --> Actions
+Compare --> Service
+Actions --> Service
+Service --> Port : depende da abstração
+Port <|.. Repository : implementação
+Repository --> Queries
+Repository --> Commands
+Queries --> DB
+Commands --> DB
+Commands --> Engine
+Queries ..> Engine : avaliação
+Engine --> DomainModels
+Operations --> DomainModels
+Scripts --> DB
+
+note right of Engine
+  Não depende de Next.js,
+  Prisma ou APIs de ficheiros.
+end note
+note bottom of Service
+  Coordena casos de uso e valida
+  comandos de configuração.
+end note
+@enduml
