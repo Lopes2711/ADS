@@ -18,6 +18,11 @@ db.execute('INSERT INTO Rule (id,code,name,description) VALUES (?,?,?,?)',('old'
 db.execute('INSERT INTO Violation (id,description,severity,ruleCode,scheduleId,lessonId) VALUES (?,?,?,?,?,?)',('legacy','Legado','ERRO','PROFESSOR_OVERLAP','base',source_id))
 legacy=json.dumps({'findings':[{'code':'PROFESSOR_OVERLAP'}],'metrics':[{'code':'PROFESSOR_OVERLAP'},{'code':'ROOM_CAPACITY'}]})
 db.execute('INSERT INTO ScheduleChange (id,scheduleId,kind,detail,beforeJson,afterJson,policyJson) VALUES (?,?,?,?,?,?,?)',('legacy','base','Geração',json.dumps({'generation':{'unresolvedKeys':[source_key]}}),legacy,legacy,json.dumps([{'code':'PROFESSOR_OVERLAP'}])))
+# Existing databases already have the academic-calendar migration, so the upgrade
+# script reapplies its legacy cleanup statements before the next migration.
+academic_sql = (root/'prisma/migrations/20261208020000_academic_calendar/migration.sql').read_text(encoding='utf-8')
+cleanup_sql = "\\n".join(line for line in academic_sql.splitlines() if line.startswith(("DELETE FROM", 'UPDATE "ScheduleChange"')))
+db.executescript(cleanup_sql)
 db.executescript(migrations[-2].read_text(encoding="utf-8"))
 assert db.execute('SELECT COUNT(*) FROM Lesson').fetchone()[0]==len(d['lessons'])
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
