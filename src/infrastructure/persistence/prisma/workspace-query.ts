@@ -24,11 +24,23 @@ export async function compareSchedules(leftId?: string, rightId?: string): Promi
     const schedules = await prisma.schedule.findMany({
         where: { lessons: { some: {} } },
         select: { id: true, name: true, isMain: true, parentId: true },
-        orderBy: { createdAt: 'asc' }
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
     });
 
-    const left = schedules.find(s => s.id === leftId) ?? schedules[0];
-    const right = schedules.find(s => s.id === rightId)
+    const requestedLeft = leftId ? schedules.find(s => s.id === leftId) : undefined;
+    const requestedRight = rightId ? schedules.find(s => s.id === rightId) : undefined;
+
+    if (leftId && !requestedLeft) {
+        return { schedules, left: null, right: null, error: 'O horário A já não existe. Escolhe outra versão.' };
+    }
+    if (rightId && !requestedRight) {
+        return { schedules, left: null, right: null, error: 'O horário B já não existe. Escolhe outra versão.' };
+    }
+
+    const left = requestedLeft
+        ?? schedules.find(s => s.id !== requestedRight?.id)
+        ?? schedules[0];
+    const right = requestedRight
         ?? schedules.find(s => s.id !== left?.id);
 
     if (!left || !right) {
@@ -38,19 +50,31 @@ export async function compareSchedules(leftId?: string, rightId?: string): Promi
         return { schedules, left: null, right: null, error: 'Seleciona duas versões diferentes para comparar.' };
     }
 
-    const rules = await prisma.rule.findMany({ orderBy: { code: 'asc' } });
-    const [leftEvaluation, rightEvaluation] = await Promise.all([
-        audit(left.id, rules),
-        audit(right.id, rules)
-    ]);
+    try {
+        const rules = await prisma.rule.findMany({
+            where: { code: { notIn: ['PROFESSOR_OVERLAP', 'OVERLAP_PROFESSOR'] } },
+            orderBy: { code: 'asc' }
+        });
+        const [leftEvaluation, rightEvaluation] = await Promise.all([
+            audit(left.id, rules),
+            audit(right.id, rules)
+        ]);
 
-    return {
-        schedules,
-        left: { id: left.id, name: left.name, parentId: left.parentId, evaluation: leftEvaluation },
-        right: { id: right.id, name: right.name, parentId: right.parentId, evaluation: rightEvaluation }
-    };
+        return {
+            schedules,
+            left: { id: left.id, name: left.name, parentId: left.parentId, evaluation: leftEvaluation },
+            right: { id: right.id, name: right.name, parentId: right.parentId, evaluation: rightEvaluation }
+        };
+    } catch (error) {
+        console.error('Falha ao comparar horários:', error);
+        return {
+            schedules,
+            left: null,
+            right: null,
+            error: 'Não foi possível calcular os indicadores dos dois horários. Verifica se ambos têm dados e calendário académico válido.'
+        };
+    }
 }
-
 export async function view(mode: Mode, query: Query) {
     const schedules = await prisma.schedule.findMany({
         where: { lessons: { some: {} } },
