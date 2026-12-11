@@ -26,6 +26,24 @@ Abrir http://localhost:3000. Na primeira utilização, importar os dados e confi
 
 Ao atualizar uma base de dados existente, `npm run setup:db` cria uma cópia de segurança e aplica as migrações sem reimportar os CSV.
 
+## Executar com Docker
+
+Com Docker e Docker Compose instalados, construir a imagem e iniciar a aplicação:
+
+```bash
+docker compose up --build
+```
+
+Abrir http://localhost:3000. Na primeira utilização, importar os dados e configurar o calendário académico no ecrã de configuração inicial, tal como na execução local.
+
+A base de dados SQLite fica num volume Docker persistente e mantém-se ao recriar o contentor. Para parar a aplicação:
+
+```bash
+docker compose down
+```
+
+Para apagar também a base de dados e todos os dados guardados, executar `docker compose down --volumes`.
+
 ## Limpar versões de simulação anteriores
 
 A limpeza preserva todos os horários marcados como principais/originais (`isMain = true`) e remove as restantes versões, incluindo versões antigas sem relação `parentId`, respetivas alterações e turnos desdobrados que fiquem sem aulas. Primeiro executa uma simulação:
